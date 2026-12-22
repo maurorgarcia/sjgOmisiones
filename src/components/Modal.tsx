@@ -62,10 +62,10 @@ export function Modal({
   };
 
   const buttonColors = {
-    danger: "bg-red-600 hover:bg-red-500 text-white shadow-red-500/20",
-    info: "bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-black",
-    success: "bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-500/20",
-    warning: "bg-orange-600 hover:bg-orange-500 text-white shadow-orange-500/20",
+    danger: "bg-red-600 hover:bg-red-500 text-white ",
+    info: "bg-accent-gold hover:bg-accent-gold-dark text-white",
+    success: "bg-emerald-600 hover:bg-emerald-500 text-white ",
+    warning: "bg-orange-600 hover:bg-orange-500 text-white ",
   };
 
   return (
@@ -78,7 +78,7 @@ export function Modal({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={() => !loading && onClose()}
-            className="absolute inset-0 bg-slate-900/20 dark:bg-slate-900/60 backdrop-blur-md"
+            className="absolute inset-0 bg-slate-900/20 dark:bg-slate-900/60 backdrop-blur-sm"
           />
 
           {/* Modal Content */}
@@ -87,24 +87,24 @@ export function Modal({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 20 }}
             transition={{ type: "spring", duration: 0.4, bounce: 0.3 }}
-            className="relative w-full max-w-md bg-card rounded-[2.5rem] shadow-[0_40px_80px_-20px_rgba(0,0,0,0.15)] dark:shadow-[0_40px_80px_-20px_rgba(0,0,0,0.6)] overflow-hidden border border-border"
+            className="relative w-full max-w-md bg-card rounded-xl   overflow-hidden border border-border"
           >
             <div className="p-6">
               <div className="flex items-start gap-4">
-                <div className={`p-3 rounded-2xl shrink-0 ${colors[type]}`}>
+                <div className={`p-3 rounded-xl shrink-0 ${colors[type]}`}>
                   {icons[type]}
                 </div>
                 <div className="flex-1">
                   <h3 className="text-lg font-bold text-foreground tracking-tight">{title}</h3>
                   {description && (
-                    <p className="mt-2 text-[10px] font-bold text-slate-600 dark:text-slate-500 leading-relaxed uppercase tracking-widest">
+                    <p className="mt-2 text-[11px] font-bold text-muted leading-relaxed ">
                       {description}
                     </p>
                   )}
                 </div>
                 <button
                   onClick={() => !loading && onClose()}
-                  className="p-2.5 hover:bg-black/5 dark:hover:bg-white/5 rounded-2xl transition-colors text-slate-400 hover:text-foreground"
+                  className="p-2.5 hover:bg-black/5 dark:hover:bg-white/5 rounded-xl transition-colors text-slate-400 hover:text-foreground"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -116,7 +116,7 @@ export function Modal({
                 <button
                   onClick={() => !loading && onClose()}
                   disabled={loading}
-                  className="px-6 py-3 rounded-2xl border border-border text-[11px] font-black uppercase tracking-[0.2em] text-slate-600 dark:text-slate-500 hover:bg-black/5 dark:hover:bg-white/5 hover:text-foreground transition-all disabled:opacity-50"
+                  className="px-6 py-3 rounded-xl border border-border text-[11px] font-semibold  text-muted hover:bg-black/5 dark:hover:bg-white/5 hover:text-foreground transition-all disabled:opacity-50"
                 >
                   Cancelar
                 </button>
@@ -124,7 +124,7 @@ export function Modal({
                   <button
                     onClick={onConfirm}
                     disabled={loading}
-                    className={`px-8 py-3 rounded-2xl text-[11px] font-black uppercase tracking-[0.2em] transition-all shadow-xl active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2 ${buttonColors[type]}`}
+                    className={`px-8 py-3 rounded-xl text-[11px] font-semibold  transition-all shadow-xl active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2 ${buttonColors[type]}`}
                   >
                     {loading && <Loader2 className="w-4 h-4 animate-spin" />}
                     {confirmLabel || "Confirmar"}

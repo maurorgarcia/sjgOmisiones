@@ -1,6 +1,6 @@
 import * as xlsx from "xlsx";
 
-export type ErrorRow = {
+type ErrorRow = {
   fecha: string;
   dia_semana: string;
   legajo: string;

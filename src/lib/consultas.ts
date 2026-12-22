@@ -17,3 +17,24 @@ export async function traerTodo<T, E>(
 export function patronOr(texto: string) {
   return `"%${texto.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}%"`;
 }
+
+// Igual que traerTodo, pero pide las páginas a la vez. La consulta debe crearse de cero en
+// cada llamada, pedir count: "exact" y terminar con .order("id").
+export async function traerEnParalelo<T>(
+  consulta: () => { range(desde: number, hasta: number): PromiseLike<{ data: unknown; error: unknown; count: number | null }> },
+): Promise<{ data: T[]; error: unknown }> {
+  const primera = await consulta().range(0, 999);
+  const filas = (primera.data ?? []) as T[];
+  if (primera.error || !filas.length) return { data: filas, error: primera.error };
+
+  const tanda = filas.length;
+  const restantes = Math.ceil((primera.count ?? tanda) / tanda) - 1;
+  const paginas = await Promise.all(
+    Array.from({ length: restantes }, (_, i) => consulta().range((i + 1) * tanda, (i + 2) * tanda - 1)),
+  );
+  for (const p of paginas) {
+    if (p.error) return { data: [], error: p.error };
+    filas.push(...((p.data ?? []) as T[]));
+  }
+  return { data: filas, error: null };
+}

@@ -1,23 +1,20 @@
 "use client";
 
+import { useOrden, aplicarOrden } from "@/lib/useOrden";
 import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
 import { patronOr } from "@/lib/consultas";
 import { hoyLocal } from "@/lib/fecha";
+import { useNombresMarcados } from "@/lib/useNombresMarcados";
 import { toast } from "sonner";
 import { Faltante, PAGE_SIZE } from "@/types";
-
-type SortConfig = { key: string; direction: "asc" | "desc" } | null;
 
 export function useFaltantes() {
   const [data, setData] = useState<Faltante[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(true);
-  const [sortConfig, setSortConfig] = useState<SortConfig>({
-    key: "nombre_apellido",
-    direction: "asc",
-  });
+  const { orden, alternar: handleSort, quitarOrden } = useOrden();
 
   const [fechaDesde, setFechaDesde] = useState<string>(() => {
     if (typeof window === "undefined") return hoyLocal();
@@ -34,11 +31,7 @@ export function useFaltantes() {
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
 
-  const [checkedNames, setCheckedNames] = useState<Set<string>>(() => {
-    if (typeof window === "undefined") return new Set();
-    const saved = sessionStorage.getItem("sjg_checked_names");
-    return saved ? new Set(JSON.parse(saved)) : new Set();
-  });
+  const { checkedNames, toggleNameHighlight } = useNombresMarcados();
 
   // ✅ FIX: debounce separado del estado expuesto — evita doble fetch
   useEffect(() => {
@@ -66,19 +59,12 @@ export function useFaltantes() {
       query = query.or(`nombre_apellido.ilike.${patron},contrato.ilike.${patron},sector.ilike.${patron},motivo.ilike.${patron}`);
     }
 
-    if (sortConfig) {
-      query = query.order(sortConfig.key, { ascending: sortConfig.direction === "asc" });
-      if (sortConfig.key !== "fecha") {
-        query = query.order("fecha", { ascending: false });
-      }
-    } else {
-      query = query.order("nombre_apellido", { ascending: true });
-    }
+    query = aplicarOrden(query, orden);
     // Desempate para que "Cargar más" no repita ni saltee registros
     query = query.order("id");
 
     return query;
-  }, [fechaDesde, fechaHasta, sortConfig, debouncedSearch]);
+  }, [fechaDesde, fechaHasta, orden, debouncedSearch]);
 
   const fetchFaltantes = useCallback(async () => {
     setLoading(true);
@@ -112,24 +98,6 @@ export function useFaltantes() {
     fetchFaltantes();
   }, [fetchFaltantes]);
 
-  const handleSort = useCallback((key: string) => {
-    setSortConfig((prev) => {
-      const direction: "asc" | "desc" =
-        prev?.key === key && prev.direction === "asc" ? "desc" : "asc";
-      return { key, direction };
-    });
-  }, []);
-
-  const toggleNameHighlight = useCallback((name: string) => {
-    setCheckedNames((prev) => {
-      const next = new Set(prev);
-      if (next.has(name)) next.delete(name);
-      else next.add(name);
-      sessionStorage.setItem("sjg_checked_names", JSON.stringify(Array.from(next)));
-      return next;
-    });
-  }, []);
-
   const resetFilters = useCallback(() => {
     setFechaDesde(hoyLocal());
     setFechaHasta("");
@@ -153,7 +121,8 @@ export function useFaltantes() {
     loading,
     loadingMore,
     hasMore,
-    sortConfig,
+    orden,
+    quitarOrden,
     fechaDesde,
     fechaHasta,
     checkedNames,

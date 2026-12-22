@@ -1,4 +1,5 @@
 "use client";
+import dynamic from "next/dynamic";
 
 import { useState, useMemo, useCallback, useEffect, memo } from "react";
 import { supabase } from "@/lib/supabase";
@@ -13,33 +14,27 @@ import {
   Pencil,
   X,
   Search,
-  Building2,
 } from "lucide-react";
 import Link from "next/link";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { useSession } from "next-auth/react";
 import { toast } from "sonner";
-import { ErrorCarga, MOTIVO_COLORS, MOTIVOS, CONTRATOS } from "@/types";
-import { StatsCharts as StatsChartsBase } from "@/components/StatsCharts";
-const StatsCharts = memo(StatsChartsBase);
+import { ErrorCarga, MOTIVOS, CONTRATOS } from "@/types";
+// Los gráficos son pesados: se bajan aparte para que la pantalla aparezca antes
+const StatsCharts = memo(dynamic(() => import("@/components/StatsCharts").then((m) => m.StatsCharts), { ssr: false }));
 import { Modal } from "@/components/Modal";
 import { Skeleton, TableSkeleton } from "@/components/Skeleton";
 import { motion, AnimatePresence } from "framer-motion";
 import { useErrores } from "./useErrores";
+import { Totales } from "@/components/errores/Totales";
+import { Filtros } from "@/components/errores/Filtros";
+import { EtiquetaEstado, EtiquetaMotivo } from "@/components/errores/Etiquetas";
+import { CargarMas } from "@/components/CargarMas";
+import { descargarExcel } from "@/lib/descargar";
+import { useNombresMarcados } from "@/lib/useNombresMarcados";
 
 const DIAS = ["DOMINGO", "LUNES", "MARTES", "MIERCOLES", "JUEVES", "VIERNES", "SABADO"];
-
-function getMotivoBadge(motivo: string) {
-  const classes =
-    MOTIVO_COLORS[motivo] ??
-    "bg-slate-500/10 text-slate-700 dark:text-slate-400 border-slate-500/20";
-  return (
-    <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-medium border ${classes}`}>
-      {motivo}
-    </span>
-  );
-}
 
 export default function Dashboard() {
   const { data: session } = useSession();
@@ -47,7 +42,7 @@ export default function Dashboard() {
 
   const {
     errores,
-    resumen,
+    resumen, serie, diaElegido,
     loading,
     loadingMore,
     hasMore,
@@ -57,14 +52,12 @@ export default function Dashboard() {
     fechaFiltro,
     fechaHasta,
     search,
-    sortConfig,
     setFiltro,
     setFiltroMotivo,
     setFiltroSector,
     setFechaFiltro,
     setFechaHasta,
     setSearch,
-    handleSort,
     fetchErrores,
     loadMore,
   } = useErrores({ defaultFiltro: "todos", persistFilters: true });
@@ -76,11 +69,7 @@ export default function Dashboard() {
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [isBulkDeleting, setIsBulkDeleting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
-  const [checkedNames, setCheckedNames] = useState<Set<string>>(() => {
-    if (typeof window === "undefined") return new Set();
-    const saved = sessionStorage.getItem("sjg_checked_names");
-    return saved ? new Set(JSON.parse(saved)) : new Set();
-  });
+  const { checkedNames, toggleNameHighlight } = useNombresMarcados();
 
   const filteredErrores = errores;
 
@@ -94,16 +83,6 @@ export default function Dashboard() {
     const timer = setTimeout(() => { setSearch(searchTyped); }, 400);
     return () => clearTimeout(timer);
   }, [searchTyped, setSearch]);
-
-  const toggleNameHighlight = useCallback((name: string) => {
-    setCheckedNames((prev) => {
-      const newChecked = new Set(prev);
-      if (newChecked.has(name)) newChecked.delete(name);
-      else newChecked.add(name);
-      sessionStorage.setItem("sjg_checked_names", JSON.stringify(Array.from(newChecked)));
-      return newChecked;
-    });
-  }, []);
 
   const handleSelectAll = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.checked) setSelectedIds(filteredErrores.map((err) => err.id));
@@ -198,30 +177,17 @@ export default function Dashboard() {
     fetchErrores();
   }, [fetchErrores]);
 
-  const handleDownload = useCallback(async () => {
-    try {
-      const params = new URLSearchParams({
-        filter: filtro,
-        motivo: filtroMotivo,
-        ...(fechaFiltro && { fecha: fechaFiltro }),
-        ...(fechaHasta && { fechaHasta }),
-        ...(filtroSector.trim() && { sector: filtroSector.trim() }),
-      });
-      const res = await fetch(`/api/exportar?${params}`);
-      if (!res.ok) { toast.error("No hay datos o hubo un error al exportar."); return; }
-      const blob = await res.blob();
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `omisiones_${filtro}.xlsx`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      window.URL.revokeObjectURL(url);
-    } catch {
-      toast.error("Ocurrió un error al descargar el archivo.");
-    }
-  }, [filtro, filtroMotivo, fechaFiltro, fechaHasta, filtroSector]);
+  const handleDownload = useCallback(() => {
+    const params = new URLSearchParams({
+      filter: filtro,
+      motivo: filtroMotivo,
+      ...(fechaFiltro && { fecha: fechaFiltro }),
+      ...(fechaHasta && { fechaHasta }),
+      ...(filtroSector.trim() && { sector: filtroSector.trim() }),
+      ...(search.trim() && { q: search.trim() }),
+    });
+    descargarExcel(`/api/exportar?${params}`, { nombre: `omisiones_${filtro}.xlsx` });
+  }, [filtro, filtroMotivo, fechaFiltro, fechaHasta, filtroSector, search]);
 
   const handleSendEmail = useCallback(async () => {
     try {
@@ -240,20 +206,13 @@ export default function Dashboard() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Error al enviar el correo");
       toast.success("Correo enviado exitosamente.");
-    } catch (err: any) {
+    } catch (e) {
+      const err = e as Error;
       toast.error(`Error: ${err.message}`);
     } finally {
       setSending(false);
     }
   }, [filtro, filtroMotivo, fechaFiltro, fechaHasta, filtroSector]);
-
-  const stats = useMemo(() => {
-    const total = resumen.length;
-    const pendientes = resumen.filter((e) => !e.resuelto).length;
-    const resueltos = total - pendientes;
-    const pct = total > 0 ? Math.round((resueltos / total) * 100) : 0;
-    return { total, pendientes, resueltos, pct };
-  }, [resumen]);
 
   const dateLabel = useMemo(() => {
     if (!fechaFiltro) return "Todos los registros";
@@ -287,52 +246,14 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* Stats */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="bg-card border border-border rounded-xl p-4">
-          <p className="text-[11px] font-medium text-muted uppercase tracking-wide mb-1">Total</p>
-          <p className="text-2xl font-semibold text-foreground">{stats.total}</p>
-        </div>
-        <div className="bg-card border border-border rounded-xl p-4">
-          <p className="text-[11px] font-medium text-accent-gold uppercase tracking-wide mb-1">Pendientes</p>
-          <p className="text-2xl font-semibold text-foreground">{stats.pendientes}</p>
-        </div>
-        <div className="bg-card border border-border rounded-xl p-4">
-          <p className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 uppercase tracking-wide mb-1">Resueltos</p>
-          <p className="text-2xl font-semibold text-foreground">{stats.resueltos}</p>
-        </div>
-        <div className="bg-card border border-border rounded-xl p-4">
-          <p className="text-[11px] font-medium text-muted uppercase tracking-wide mb-1">Resolución</p>
-          <p className="text-2xl font-semibold text-foreground">{stats.pct}%</p>
-        </div>
-      </div>
+      <Totales registros={resumen} />
 
-      {loading ? <Skeleton className="h-[300px]" /> : errores.length > 0 && <StatsCharts data={resumen} />}
+      {loading ? <Skeleton className="h-[300px]" /> : errores.length > 0 && <StatsCharts data={resumen} serie={serie} diaElegido={diaElegido} />}
 
-      {/* Filters */}
-      <div className="bg-card border border-border rounded-xl p-4">
-        <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3">
-          <select value={filtroMotivo} onChange={(e) => setFiltroMotivo(e.target.value)} className="px-3 py-2 rounded-lg border border-border text-xs font-medium text-muted focus:ring-2 focus:ring-accent-gold/30 focus:border-accent-gold outline-none transition bg-background cursor-pointer appearance-none">
-            <option value="todos">Todos los motivos</option>
-            {Object.keys(MOTIVO_COLORS).map((m) => <option key={m} value={m}>{m}</option>)}
-          </select>
-          <div className="relative min-w-[140px]">
-            <Building2 className="w-3.5 h-3.5 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input type="text" value={filtroSector} onChange={(e) => setFiltroSector(e.target.value)} placeholder="Sector..." className="w-full pl-9 pr-3 py-2 rounded-lg border border-border text-xs font-medium text-foreground placeholder:text-muted focus:ring-2 focus:ring-accent-gold/30 focus:border-accent-gold outline-none transition bg-background" />
-          </div>
-          <input type="date" value={fechaFiltro} onChange={(e) => setFechaFiltro(e.target.value)} className="px-3 py-2 border border-border rounded-lg text-xs font-medium text-foreground focus:ring-2 focus:ring-accent-gold/30 focus:border-accent-gold outline-none transition bg-background [color-scheme:light] dark:[color-scheme:dark]" />
-          <span className="text-xs text-muted hidden sm:inline">–</span>
-          <input type="date" value={fechaHasta} min={fechaFiltro} onChange={(e) => setFechaHasta(e.target.value)} title="Hasta (opcional)" aria-label="Hasta (opcional)" className="px-3 py-2 border border-border rounded-lg text-xs font-medium text-foreground focus:ring-2 focus:ring-accent-gold/30 focus:border-accent-gold outline-none transition bg-background [color-scheme:light] dark:[color-scheme:dark]" />
-          <select value={filtro} onChange={(e) => setFiltro(e.target.value as typeof filtro)} aria-label="Estado" className="px-3 py-2 rounded-lg border border-border text-xs font-medium text-muted focus:ring-2 focus:ring-accent-gold/30 focus:border-accent-gold outline-none transition bg-background cursor-pointer">
-            <option value="todos">Todos los estados</option>
-            <option value="pendientes">Pendientes</option>
-            <option value="resueltos">Resueltos</option>
-          </select>
-          <button onClick={() => { setFechaFiltro(""); setFechaHasta(""); setFiltro("todos"); }} className="text-xs font-medium text-accent-gold hover:text-accent-gold-dark transition-colors px-3 py-2 rounded-lg border border-border hover:bg-accent-gold/5">
-            Ver Histórico
-          </button>
-        </div>
-      </div>
+      <Filtros
+        filtro={filtro} filtroMotivo={filtroMotivo} filtroSector={filtroSector} fechaFiltro={fechaFiltro} fechaHasta={fechaHasta}
+        setFiltro={setFiltro} setFiltroMotivo={setFiltroMotivo} setFiltroSector={setFiltroSector} setFechaFiltro={setFechaFiltro} setFechaHasta={setFechaHasta}
+      />
 
       <div className="flex items-center gap-2">
         <div className="relative max-w-xs w-full">
@@ -394,14 +315,11 @@ export default function Dashboard() {
                     </td>
                   )}
                   <td className="px-5 py-3.5">
-                    <span className={`inline-flex items-center gap-1.5 py-1 px-2.5 rounded-full text-[10px] font-medium border ${err.resuelto ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20" : "bg-accent-gold/10 text-accent-gold border-accent-gold/20"}`}>
-                      {err.resuelto ? <CheckCircle2 className="w-3 h-3" /> : <Clock className="w-3 h-3" />}
-                      {err.resuelto ? "Resuelto" : "Pendiente"}
-                    </span>
+                    <EtiquetaEstado resuelto={err.resuelto} />
                   </td>
                   <td className="px-5 py-3.5 font-medium text-xs whitespace-nowrap">{format(new Date(err.fecha.split("T")[0] + "T12:00:00"), "dd MMM yyyy")}</td>
                   <td className="px-5 py-3.5 font-medium text-sm">{err.nombre_apellido}</td>
-                  <td className="px-5 py-3.5">{getMotivoBadge(err.motivo_error)}</td>
+                  <td className="px-5 py-3.5"><EtiquetaMotivo motivo={err.motivo_error} /></td>
                   <td className="px-5 py-3.5 text-right">
                     <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                       <button onClick={() => toggleResuelto(err.id, err.resuelto)} className="p-1.5 hover:bg-black/[0.05] dark:hover:bg-white/[0.05] rounded-md text-muted hover:text-accent-gold transition-all">
@@ -434,12 +352,12 @@ export default function Dashboard() {
                   <p className="text-xs text-muted">{format(new Date(err.fecha.split("T")[0] + "T12:00:00"), "dd MMM yyyy")}</p>
                   <h4 className="font-medium text-sm mt-0.5">{err.nombre_apellido}</h4>
                 </div>
-                <button onClick={() => toggleResuelto(err.id, err.resuelto)} className={`text-[10px] font-medium border rounded-lg px-2 py-1 ${err.resuelto ? "text-emerald-500 border-emerald-500/20" : "text-accent-gold border-accent-gold/20"}`}>
+                <button onClick={() => toggleResuelto(err.id, err.resuelto)} className={`text-[11px] font-medium border rounded-lg px-2 py-1 ${err.resuelto ? "text-emerald-500 border-emerald-500/20" : "text-accent-gold border-accent-gold/20"}`}>
                   {err.resuelto ? "Resuelto" : "Resolver"}
                 </button>
               </div>
               <div className="flex justify-between items-center">
-                {getMotivoBadge(err.motivo_error)}
+                <EtiquetaMotivo motivo={err.motivo_error} />
                 {isAdmin && (
                   <div className="flex gap-1">
                     <button onClick={() => openEdit(err)} className="p-2 border border-border rounded-lg text-muted hover:text-accent-gold transition-all"><Pencil className="w-3.5 h-3.5" /></button>
@@ -451,14 +369,7 @@ export default function Dashboard() {
           ))}
         </div>
 
-        {!loading && hasMore && errores.length > 0 && !searchTyped.trim() && (
-          <div className="border-t border-border py-4 flex justify-center">
-            <button onClick={loadMore} className="flex items-center gap-2 px-5 py-2 rounded-lg border border-border text-sm font-medium text-muted hover:text-foreground transition-all disabled:opacity-50">
-              {loadingMore ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
-              {loadingMore ? "Cargando..." : "Cargar más"}
-            </button>
-          </div>
-        )}
+        {!loading && hasMore && errores.length > 0 && <CargarMas cargando={loadingMore} onClick={loadMore} />}
       </div>
 
       <Modal isOpen={deletingId !== null} onClose={() => setDeletingId(null)} title="¿Eliminar registro?" type="danger" onConfirm={() => deletingId && confirmDelete(deletingId)} />

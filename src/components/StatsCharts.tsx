@@ -14,12 +14,17 @@ import {
   Cell,
   Legend,
 } from "recharts";
-import { format, subDays, parseISO } from "date-fns";
+import { format, subDays, parseISO, differenceInCalendarDays, eachDayOfInterval, eachMonthOfInterval } from "date-fns";
+import { es } from "date-fns/locale";
 import { useTheme } from "next-themes";
 import { ErrorCarga } from "@/types";
 
 interface StatsChartsProps {
   data: ErrorCarga[];
+  /** Registros del gráfico de evolución */
+  serie: ErrorCarga[];
+  /** Si hay una sola fecha elegida */
+  diaElegido: string | null;
 }
 
 const DARK_COLORS = [
@@ -40,7 +45,7 @@ const LIGHT_COLORS = [
   "#7c3aed", // violet-600
 ];
 
-export function StatsCharts({ data }: StatsChartsProps) {
+export function StatsCharts({ data, serie, diaElegido }: StatsChartsProps) {
   const { theme, resolvedTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   
@@ -51,25 +56,34 @@ export function StatsCharts({ data }: StatsChartsProps) {
   const isDark = mounted && (theme === "dark" || resolvedTheme === "dark");
   const currentColors = isDark ? DARK_COLORS : LIGHT_COLORS;
 
-  // 1. Data for Daily Chart (Last 14 days)
-  const dailyData = useMemo(() => {
-    const days = Array.from({ length: 14 }, (_, i) => {
-      const date = subDays(new Date(), 13 - i);
-      return {
-        key: format(date, "yyyy-MM-dd"),
-        name: format(date, "dd/MM"),
-        total: 0,
-      };
+  // 1. Evolución: por día o por mes según el período que se está mirando
+  const { puntos, titulo } = useMemo(() => {
+    const fechas = serie.map((e) => e.fecha.slice(0, 10)).sort();
+    const hasta = parseISO(diaElegido ?? fechas.at(-1) ?? format(new Date(), "yyyy-MM-dd"));
+    const desde = diaElegido ? subDays(hasta, 13) : parseISO(fechas[0] ?? format(hasta, "yyyy-MM-dd"));
+    const porMes = differenceInCalendarDays(hasta, desde) > 31;
+    const clave = porMes ? "yyyy-MM" : "yyyy-MM-dd";
+
+    const cuenta: Record<string, number> = {};
+    fechas.forEach((f) => {
+      const k = porMes ? f.slice(0, 7) : f;
+      cuenta[k] = (cuenta[k] || 0) + 1;
     });
 
-    data.forEach((err) => {
-      const errDateKey = format(parseISO(err.fecha), "yyyy-MM-dd");
-      const day = days.find((d) => d.key === errDateKey);
-      if (day) day.total += 1;
-    });
+    const periodos = porMes
+      ? eachMonthOfInterval({ start: desde, end: hasta })
+      : eachDayOfInterval({ start: desde, end: hasta });
 
-    return days;
-  }, [data]);
+    return {
+      puntos: periodos.map((d) => ({
+        name: format(d, porMes ? "MMM yy" : "dd/MM", { locale: es }),
+        total: cuenta[format(d, clave)] || 0,
+      })),
+      titulo: diaElegido
+        ? `Errores: 14 días hasta el ${format(hasta, "dd/MM")}`
+        : porMes ? "Errores por mes" : "Errores por día",
+    };
+  }, [serie, diaElegido]);
 
   // 2. Data for Motives Chart
   const motivesData = useMemo(() => {
@@ -103,28 +117,27 @@ export function StatsCharts({ data }: StatsChartsProps) {
     borderRadius: "16px",
     boxShadow: isDark ? "0 20px 25px -5px rgb(0 0 0 / 0.8)" : "0 10px 15px -3px rgb(0 0 0 / 0.1)",
     fontSize: "11px",
-    fontWeight: "800",
+    fontWeight: "500",
     color: isDark ? "#f8fafc" : "#0f172a",
     border: `1px solid ${isDark ? "rgba(251,191,36,0.3)" : "rgba(180,83,9,0.3)"}`,
-    textTransform: "uppercase" as const,
   };
 
   const axisStyle = {
     fill: isDark ? "#94a3b8" : "#475569",
     fontSize: 10,
-    fontWeight: isDark ? "500" : "700",
+    fontWeight: "500",
   };
 
   const gridStroke = isDark ? "rgba(255,255,255,0.02)" : "rgba(0,0,0,0.05)";
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
       {/* Daily Chart */}
-      <div className="bg-card/40 p-5 rounded-3xl border border-border shadow-2xl flex flex-col hover:border-accent-gold/20 transition-all duration-300 group">
-        <h3 className="text-[10px] font-black text-slate-600 dark:text-slate-500 mb-4 uppercase tracking-[0.2em] group-hover:text-accent-gold/50 transition-colors">Omisiones últimos 14 días</h3>
+      <div className="bg-card p-5 rounded-xl border border-border shadow-sm flex flex-col hover:border-accent-gold/20 transition-all duration-300 group">
+        <h3 className="text-[11px] font-semibold text-muted mb-4  group-hover:text-accent-gold/50 transition-colors">{titulo}</h3>
         <div className="h-[200px] w-full mt-auto">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={dailyData}>
+            <BarChart data={puntos}>
               <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={gridStroke} />
               <XAxis dataKey="name" axisLine={false} tickLine={false} tick={axisStyle} dy={5} />
               <YAxis axisLine={false} tickLine={false} tick={axisStyle} />
@@ -147,8 +160,8 @@ export function StatsCharts({ data }: StatsChartsProps) {
       </div>
 
       {/* Top OTs Chart */}
-      <div className="bg-card/40 p-5 rounded-3xl border border-border shadow-2xl flex flex-col hover:border-accent-gold/20 transition-all duration-300 group">
-        <h3 className="text-[10px] font-black text-slate-600 dark:text-slate-500 mb-4 uppercase tracking-[0.2em] group-hover:text-accent-gold/50 transition-colors">Top 5 OTs con más omisiones</h3>
+      <div className="bg-card p-5 rounded-xl border border-border shadow-sm flex flex-col hover:border-accent-gold/20 transition-all duration-300 group">
+        <h3 className="text-[11px] font-semibold text-muted mb-4  group-hover:text-accent-gold/50 transition-colors">Top 5 OTs con más errores</h3>
         <div className="h-[200px] w-full mt-auto">
           {otData.length > 0 ? (
             <ResponsiveContainer width="100%" height="100%">
@@ -165,7 +178,7 @@ export function StatsCharts({ data }: StatsChartsProps) {
               </BarChart>
             </ResponsiveContainer>
           ) : (
-            <div className="flex items-center justify-center h-full text-slate-500 text-[10px] font-black uppercase tracking-widest bg-sidebar/20 rounded-2xl border border-dashed border-border">
+            <div className="flex items-center justify-center h-full text-muted text-[11px] font-semibold  bg-card rounded-xl border border-dashed border-border">
               No hay datos de OTs
             </div>
           )}
@@ -173,8 +186,8 @@ export function StatsCharts({ data }: StatsChartsProps) {
       </div>
 
       {/* Motives Chart */}
-      <div className="bg-card/40 p-5 rounded-3xl border border-border shadow-2xl flex flex-col hover:border-accent-gold/20 transition-all duration-300 group">
-        <h3 className="text-[10px] font-black text-slate-600 dark:text-slate-500 mb-4 uppercase tracking-[0.2em] group-hover:text-accent-gold/50 transition-colors">Distribución por Motivo</h3>
+      <div className="bg-card p-5 rounded-xl border border-border shadow-sm flex flex-col hover:border-accent-gold/20 transition-all duration-300 group">
+        <h3 className="text-[11px] font-semibold text-muted mb-4  group-hover:text-accent-gold/50 transition-colors">Distribución por Motivo</h3>
         <div className="h-[200px] w-full mt-auto">
           <ResponsiveContainer width="100%" height="100%">
             <PieChart>
@@ -186,7 +199,7 @@ export function StatsCharts({ data }: StatsChartsProps) {
               <Tooltip 
                 contentStyle={tooltipStyle}
               />
-              <Legend verticalAlign="bottom" height={36} iconType="circle" wrapperStyle={{ fontSize: '9px', paddingTop: '10px', fontWeight: '700', color: isDark ? '#475569' : '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }} />
+              <Legend verticalAlign="bottom" height={36} iconType="circle" wrapperStyle={{ fontSize: '9px', paddingTop: '10px', fontWeight: '700', color: isDark ? '#475569' : '#64748b' }} />
             </PieChart>
           </ResponsiveContainer>
         </div>

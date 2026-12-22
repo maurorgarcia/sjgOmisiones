@@ -1,9 +1,8 @@
 "use client";
 
+import { CONTRATOS } from "@/types";
 import { useState } from "react";
 import { Upload, CheckCircle2, AlertCircle, Loader2, FileSpreadsheet, PlusCircle } from "lucide-react";
-
-const CONTRATOS = ["6700302926", "6700248017"];
 
 const inputCls = "w-full bg-background border border-border rounded-lg px-3 py-2 text-sm text-foreground focus:ring-2 focus:ring-accent-gold/30 focus:border-accent-gold outline-none transition-all";
 const labelCls = "block text-[11px] font-medium uppercase tracking-wide mb-1.5 text-muted";
@@ -76,7 +75,8 @@ export default function ImportarPage() {
       
       setSingleSuccess("Empleado agregado correctamente.");
       setSingleData({ nombre_apellido: "", legajo: "", contrato: "", categoria: "" });
-    } catch (err: any) {
+    } catch (e) {
+      const err = e as Error;
       setSingleError(err.message);
     } finally {
       setSingleLoading(false);
@@ -84,7 +84,7 @@ export default function ImportarPage() {
   };
 
   return (
-    <div className="max-w-xl space-y-5">
+    <div className="space-y-5">
       {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
@@ -93,6 +93,7 @@ export default function ImportarPage() {
         </div>
       </div>
 
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 items-start">
       {/* Carga Masiva */}
       <div className="bg-card border border-border rounded-xl p-6 space-y-5">
         <div>
@@ -105,19 +106,19 @@ export default function ImportarPage() {
           <p className="font-semibold mb-2">Estructura del archivo:</p>
           <ul className="space-y-1.5 text-muted">
             <li className="flex items-center gap-2">
-              <span className="w-5 h-5 flex items-center justify-center bg-accent-gold/10 rounded-md text-[10px] font-semibold text-accent-gold border border-accent-gold/20">A</span>
+              <span className="w-5 h-5 flex items-center justify-center bg-accent-gold/10 rounded-md text-[11px] font-semibold text-accent-gold border border-accent-gold/20">A</span>
               <span>Apellido y nombre</span>
             </li>
             <li className="flex items-center gap-2">
-              <span className="w-5 h-5 flex items-center justify-center bg-accent-gold/10 rounded-md text-[10px] font-semibold text-accent-gold border border-accent-gold/20">B</span>
+              <span className="w-5 h-5 flex items-center justify-center bg-accent-gold/10 rounded-md text-[11px] font-semibold text-accent-gold border border-accent-gold/20">B</span>
               <span>Contrato <span className="opacity-60">(Ej: 6700302926)</span></span>
             </li>
             <li className="flex items-center gap-2">
-              <span className="w-5 h-5 flex items-center justify-center bg-accent-gold/10 rounded-md text-[10px] font-semibold text-accent-gold border border-accent-gold/20">C</span>
-              <span>Legajo SAP</span>
+              <span className="w-5 h-5 flex items-center justify-center bg-accent-gold/10 rounded-md text-[11px] font-semibold text-accent-gold border border-accent-gold/20">C</span>
+              <span>Legajo</span>
             </li>
             <li className="flex items-center gap-2 opacity-60">
-              <span className="w-5 h-5 flex items-center justify-center bg-accent-gold/10 rounded-md text-[10px] font-semibold text-accent-gold border border-accent-gold/20">D</span>
+              <span className="w-5 h-5 flex items-center justify-center bg-accent-gold/10 rounded-md text-[11px] font-semibold text-accent-gold border border-accent-gold/20">D</span>
               <span>Categoría (Opcional)</span>
             </li>
           </ul>
@@ -217,7 +218,7 @@ export default function ImportarPage() {
               />
             </div>
             <div>
-              <label className={labelCls}>Legajo SAP</label>
+              <label className={labelCls}>Legajo</label>
               <input
                 type="text"
                 required
@@ -257,6 +258,7 @@ export default function ImportarPage() {
             Confirmar Alta
           </button>
         </form>
+      </div>
       </div>
     </div>
   );

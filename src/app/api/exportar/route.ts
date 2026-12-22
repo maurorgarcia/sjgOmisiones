@@ -1,5 +1,6 @@
 import { supabase } from "@/lib/supabase";
 import { traerTodo } from "@/lib/consultas";
+import { filtrarErrores } from "@/lib/filtrosErrores";
 import { generateExcelBuffer } from "@/lib/excel";
 import { NextResponse } from "next/server";
 
@@ -25,24 +26,10 @@ export async function GET(request: Request) {
   const subgroup = searchParams.get("subgroup");
 
   try {
-    let query = supabase
-      .from("error_carga")
-      .select("*")
-      .order("fecha", { ascending: false });
-
-    if (fecha) {
-      const startIso = `${fecha}T00:00:00.000Z`;
-      const endIso = fechaHasta
-        ? `${fechaHasta}T23:59:59.999Z`
-        : `${fecha}T23:59:59.999Z`;
-      query = query.gte("fecha", startIso).lte("fecha", endIso);
-    }
-
-    if (filter === "pendientes") query = query.eq("resuelto", false);
-    else if (filter === "resueltos") query = query.eq("resuelto", true);
-
-    if (motivo !== "todos") query = query.eq("motivo_error", motivo);
-    if (sector?.trim()) query = query.ilike("sector", `%${sector.trim()}%`);
+    let query = filtrarErrores(
+      supabase.from("error_carga").select("*").order("fecha", { ascending: false }),
+      { filtro: filter, motivo, sector, desde: fecha, hasta: fechaHasta, busqueda: searchParams.get("q") },
+    );
 
     if (subgroup === "omisiones_fichadas") {
       query = query.in("motivo_error", [

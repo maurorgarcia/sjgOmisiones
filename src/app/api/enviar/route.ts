@@ -1,5 +1,6 @@
 import { supabase } from "@/lib/supabase";
 import { traerTodo } from "@/lib/consultas";
+import { filtrarErrores } from "@/lib/filtrosErrores";
 import { generateExcelBuffer } from "@/lib/excel";
 import { sendEmail } from "@/lib/email";
 import { NextResponse } from "next/server";
@@ -26,25 +27,10 @@ export async function POST(request: Request) {
     const fechaHasta = body.fechaHasta;
     const sector = body.sector;
 
-    let query = supabase
-      .from("error_carga")
-      .select("*")
-      .order("fecha", { ascending: false });
-
-    if (fecha) {
-      const startIso = `${fecha}T00:00:00.000Z`;
-      const endIso = fechaHasta
-        ? `${fechaHasta}T23:59:59.999Z`
-        : `${fecha}T23:59:59.999Z`;
-      query = query.gte("fecha", startIso).lte("fecha", endIso);
-    }
-
-    if (filtro === "pendientes") query = query.eq("resuelto", false);
-    if (filtro === "resueltos") query = query.eq("resuelto", true);
-    if (filtroMotivo !== "todos") query = query.eq("motivo_error", filtroMotivo);
-    if (sector?.trim()) query = query.ilike("sector", `%${sector.trim()}%`);
-
-    const ordenada = query.order("id");
+    const ordenada = filtrarErrores(
+      supabase.from("error_carga").select("*").order("fecha", { ascending: false }),
+      { filtro, motivo: filtroMotivo, sector, desde: fecha, hasta: fechaHasta },
+    ).order("id");
     const { data, error } = await traerTodo(() => ordenada);
 
     if (error) throw error;
@@ -90,10 +76,10 @@ export async function POST(request: Request) {
     });
 
     return NextResponse.json({ success: true, message: "Correo enviado correctamente." });
-  } catch (error: any) {
+  } catch (error) {
     console.error("Error al enviar el correo:", error);
     return NextResponse.json(
-      { error: error?.message || "Ocurrió un error interno al intentar enviar el correo." },
+      { error: (error as Error)?.message || "Ocurrió un error interno al intentar enviar el correo." },
       { status: 500 }
     );
   }

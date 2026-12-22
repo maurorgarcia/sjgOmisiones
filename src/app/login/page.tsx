@@ -3,7 +3,7 @@
 import { signIn } from "next-auth/react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Lock, User, Loader2, ShieldCheck, CheckCircle2, Clock, FileSpreadsheet, KeyRound } from "lucide-react";
+import { Lock, User, Loader2, ShieldCheck, Clock, FileSpreadsheet, KeyRound } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import Image from "next/image";
 
@@ -67,11 +67,11 @@ export default function LoginPage() {
           />
           
           <h1 className="text-4xl lg:text-5xl xl:text-6xl font-extrabold text-foreground leading-[1.1] tracking-tight mb-6">
-            Gestión de <span className="text-transparent bg-clip-text bg-gradient-to-r from-accent-gold to-accent-gold-dark">horas</span> <br />
+            Gestión de <span className="text-accent-gold">horas</span> <br />
             y fichadas
           </h1>
           
-          <p className="text-slate-600 dark:text-slate-400 text-lg lg:text-xl max-w-lg mb-10 leading-relaxed font-medium">
+          <p className="text-muted text-lg lg:text-xl max-w-lg mb-10 leading-relaxed font-medium">
             Sistema inteligente para el control y resolución eficiente de omisiones administrativas.
           </p>
 
@@ -93,7 +93,7 @@ export default function LoginPage() {
                 </div>
                 <div>
                   <h3 className="text-foreground font-bold text-base">{item.text}</h3>
-                  <p className="text-slate-600 dark:text-slate-500 text-sm">{item.desc}</p>
+                  <p className="text-muted text-sm">{item.desc}</p>
                 </div>
               </motion.div>
             ))}
@@ -106,7 +106,7 @@ export default function LoginPage() {
           transition={{ delay: 1 }}
           className="relative z-10 flex items-center gap-4 border-t border-border pt-8"
         >
-          <span className="text-[10px] font-bold text-slate-600 dark:text-slate-500 uppercase tracking-[0.3em]">SJG Montajes Industriales · {new Date().getFullYear()}</span>
+          <span className="text-[11px] font-bold text-muted ">SJG Montajes Industriales · {new Date().getFullYear()}</span>
         </motion.div>
       </div>
 
@@ -128,11 +128,11 @@ export default function LoginPage() {
             />
           </div>
 
-          <div className="bg-card border border-border backdrop-blur-xl rounded-[2.5rem] shadow-[0_40px_80px_-20px_rgba(0,0,0,0.1)] dark:shadow-[0_40px_80px_-20px_rgba(0,0,0,0.5)] overflow-hidden">
+          <div className="bg-card border border-border backdrop-blur-sm rounded-xl   overflow-hidden">
             {/* Header */}
             <div className="px-8 lg:px-12 pt-10 lg:pt-14 pb-8">
               <h2 className="text-2xl lg:text-3xl font-bold text-foreground tracking-tight mb-2">Ingresar</h2>
-               <p className="text-slate-600 dark:text-slate-500 text-sm font-medium">Inicie sesión para acceder al panel de control.</p>
+               <p className="text-muted text-sm font-medium">Inicie sesión para acceder al panel de control.</p>
             </div>
 
             <div className="px-8 lg:px-12 pb-10 lg:pb-14">
@@ -143,7 +143,7 @@ export default function LoginPage() {
                       initial={{ opacity: 0, y: -10 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: -10 }}
-                      className="bg-red-500/10 border border-red-500/20 text-red-500 dark:text-red-400 px-4 py-3 rounded-2xl text-sm font-semibold flex items-center gap-3"
+                      className="bg-red-500/10 border border-red-500/20 text-red-500 dark:text-red-400 px-4 py-3 rounded-xl text-sm font-semibold flex items-center gap-3"
                     >
                       <ShieldCheck className="w-4 h-4 flex-shrink-0" />
                       {error}
@@ -152,65 +152,51 @@ export default function LoginPage() {
                 </AnimatePresence>
 
                 <div className="space-y-2">
-                   <label className="block text-[10px] font-extrabold text-slate-600 dark:text-slate-500 uppercase tracking-widest ml-1">Usuario</label>
+                   <label className="block text-[11px] font-extrabold text-muted  ml-1">Usuario</label>
                   <div className="relative group">
                     <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none transition-colors group-focus-within:text-accent-gold">
-                      <User className="w-5 h-5 text-slate-400 dark:text-slate-600" />
+                      <User className="w-5 h-5 text-muted" />
                     </div>
                     <input
                       name="username"
                       type="text"
                       required
-                      className="w-full bg-background border border-border text-foreground rounded-2xl pl-12 pr-4 py-4 text-sm focus:ring-2 focus:ring-accent-gold/20 focus:border-accent-gold/50 outline-none transition-all placeholder-slate-400 dark:placeholder-slate-700"
+                      className="w-full bg-background border border-border text-foreground rounded-xl pl-12 pr-4 py-4 text-sm focus:ring-2 focus:ring-accent-gold/20 focus:border-accent-gold/50 outline-none transition-all placeholder-slate-400 dark:placeholder-slate-700"
                       placeholder="Nombre de usuario"
                     />
                   </div>
                 </div>
 
                 <div className="space-y-2">
-                   <label className="block text-[10px] font-extrabold text-slate-600 dark:text-slate-500 uppercase tracking-widest ml-1">Contraseña</label>
+                   <label className="block text-[11px] font-extrabold text-muted  ml-1">Contraseña</label>
                   <div className="relative group">
                     <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none transition-colors group-focus-within:text-accent-gold">
-                      <Lock className="w-5 h-5 text-slate-400 dark:text-slate-600" />
+                      <Lock className="w-5 h-5 text-muted" />
                     </div>
                     <input
                       name="password"
                       type="password"
                       required
-                      className="w-full bg-background border border-border text-foreground rounded-2xl pl-12 pr-4 py-4 text-sm focus:ring-2 focus:ring-accent-gold/20 focus:border-accent-gold/50 outline-none transition-all placeholder-slate-400 dark:placeholder-slate-700"
+                      className="w-full bg-background border border-border text-foreground rounded-xl pl-12 pr-4 py-4 text-sm focus:ring-2 focus:ring-accent-gold/20 focus:border-accent-gold/50 outline-none transition-all placeholder-slate-400 dark:placeholder-slate-700"
                       placeholder="••••••••"
                     />
                   </div>
                 </div>
 
-                <motion.button
-                  whileHover={{ scale: 1.01 }}
-                  whileTap={{ scale: 0.98 }}
+                <button
                   type="submit"
                   disabled={loading}
-                  className="w-full overflow-hidden relative group mt-4 h-14 rounded-2xl bg-gradient-to-r from-accent-gold to-accent-gold-dark p-[1px] shadow-lg shadow-accent-gold/20"
+                  className="w-full mt-4 h-11 rounded-lg bg-accent-gold hover:bg-accent-gold-dark text-white text-sm font-semibold shadow-sm transition-colors flex items-center justify-center gap-2 disabled:opacity-60"
                 >
-                  <div className="absolute inset-0 bg-gradient-to-r from-accent-gold/20 to-accent-gold-dark/20 opacity-0 group-hover:opacity-100 transition-opacity" />
-                  <div className="relative w-full h-full bg-card/10 group-hover:bg-transparent rounded-[15px] flex items-center justify-center transition-all">
-                    {loading ? (
-                      <Loader2 className="w-5 h-5 animate-spin text-white" />
-                    ) : (
-                      <div className="flex items-center gap-2">
-                        <span className="text-white font-bold tracking-tight">Ingresar</span>
-                        <motion.div animate={{ x: [0, 4, 0] }} transition={{ repeat: Infinity, duration: 1.5 }}>
-                          <CheckCircle2 className="w-4 h-4 text-white/70" />
-                        </motion.div>
-                      </div>
-                    )}
-                  </div>
-                </motion.button>
+                  {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : "Ingresar"}
+                </button>
               </form>
             </div>
           </div>
 
           <div className="mt-12 flex flex-col items-center gap-4 md:opacity-50">
              <div className="flex items-center gap-2 border-t border-border pt-6 group">
-                 <span className="text-[9px] font-bold text-slate-600 dark:text-slate-500 uppercase tracking-tighter">Powered by</span>
+                 <span className="text-[11px] font-bold text-muted uppercase">Powered by</span>
                 <Image 
                   src="/logo-gdai.png" 
                   alt="GDAI" 

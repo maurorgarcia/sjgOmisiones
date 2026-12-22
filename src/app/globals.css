@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Los estilos dark: siguen el botón de tema de la app, no el modo de Windows */
+@custom-variant dark (&:where(.dark, .dark *));
+
 /* ─── Design Tokens ───────────────────────────────────────────────────────── */
 
 :root {

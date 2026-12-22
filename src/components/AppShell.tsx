@@ -2,7 +2,7 @@
 
 import { useSession } from "next-auth/react";
 import { usePathname } from "next/navigation";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useSyncExternalStore } from "react";
 import { Sidebar } from "@/components/Sidebar";
 import { motion, AnimatePresence } from "framer-motion";
 import { ViewerOnboarding } from "@/components/ViewerOnboarding";
@@ -11,6 +11,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const { data: session } = useSession();
   const pathname = usePathname();
   const [showOnboarding, setShowOnboarding] = useState(false);
+
+  // Las pantallas recuerdan fecha y filtros en el navegador, que el servidor no
+  // conoce: se dibujan recién en el cliente para que no difieran.
+  const enCliente = useSyncExternalStore(() => () => {}, () => true, () => false);
 
   const isLoginPage = pathname === "/login";
   const isMiniMode = pathname.endsWith("/mini");
@@ -34,6 +38,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     }
     setShowOnboarding(false);
   };
+
+  if (!enCliente && !isLoginPage) return null;
 
   if (isLoginPage || !session || isMiniMode) {
     return (

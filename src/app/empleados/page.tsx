@@ -1,5 +1,6 @@
 "use client";
 
+import { CONTRATOS } from "@/types";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { supabase } from "@/lib/supabase";
 import { traerTodo } from "@/lib/consultas";
@@ -15,8 +16,6 @@ type Empleado = {
   contrato: string;
   categoria: string | null;
 };
-
-const CONTRATOS = ["6700302926", "6700248017"];
 
 const inputCls = "w-full bg-background border border-border rounded-lg px-3 py-2 text-sm text-foreground focus:ring-2 focus:ring-accent-gold/30 focus:border-accent-gold outline-none transition-all";
 const labelCls = "block text-[11px] font-medium uppercase tracking-wide mb-1.5 text-muted";
@@ -88,7 +87,7 @@ export default function EmpleadosPage() {
   };
 
   return (
-    <div className="max-w-4xl mx-auto space-y-5">
+    <div className="space-y-5">
       {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
@@ -145,7 +144,7 @@ export default function EmpleadosPage() {
                   <tr key={e.id} className="hover:bg-black/[0.03] dark:hover:bg-white/[0.03] group transition-colors">
                     <td className="px-5 py-3.5">
                       <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-lg bg-accent-gold/10 flex items-center justify-center text-[10px] font-semibold text-accent-gold border border-accent-gold/10">
+                        <div className="w-8 h-8 rounded-lg bg-accent-gold/10 flex items-center justify-center text-[11px] font-semibold text-accent-gold border border-accent-gold/10">
                           {e.nombre_apellido.slice(0, 2).toUpperCase()}
                         </div>
                         <div>
@@ -241,7 +240,7 @@ export default function EmpleadosPage() {
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className={labelCls}>Legajo SAP</label>
+                    <label className={labelCls}>Legajo</label>
                     <input type="text" value={editLegajo} onChange={(e) => setEditLegajo(e.target.value)} className={`${inputCls} font-mono`} />
                   </div>
                   <div>

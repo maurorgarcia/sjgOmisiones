@@ -1,12 +1,17 @@
 "use client";
 
 import { useState, useCallback, useEffect, useRef } from "react";
+import { format, subDays } from "date-fns";
 import { supabase } from "@/lib/supabase";
-import { traerTodo, patronOr } from "@/lib/consultas";
+import { traerEnParalelo } from "@/lib/consultas";
+import { filtrarErrores } from "@/lib/filtrosErrores";
+import { hoyLocal } from "@/lib/fecha";
+import { useOrden, aplicarOrden } from "@/lib/useOrden";
 import { ErrorCarga, PAGE_SIZE } from "@/types";
 
 type FilterStatus = "todos" | "pendientes" | "resueltos";
-type SortConfig = { key: string; direction: "asc" | "desc" } | null;
+// Lo único que usan los totales y los gráficos: bajar menos datos es mucho más rápido
+const COLUMNAS_RESUMEN = "fecha,resuelto,motivo_error,ot";
 
 interface UseErroresOptions {
   defaultFiltro?: FilterStatus;
@@ -14,12 +19,6 @@ interface UseErroresOptions {
 }
 
 export function useErrores({ defaultFiltro = "pendientes", persistFilters = false }: UseErroresOptions = {}) {
-  const getTodayLocal = () => {
-    const d = new Date();
-    const offset = d.getTimezoneOffset();
-    return new Date(d.getTime() - offset * 60 * 1000).toISOString().split("T")[0];
-  };
-
   const [errores, setErrores] = useState<ErrorCarga[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -43,8 +42,8 @@ export function useErrores({ defaultFiltro = "pendientes", persistFilters = fals
   });
 
   const [fechaFiltro, setFechaFiltroRaw] = useState<string>(() => {
-    if (typeof window === "undefined") return getTodayLocal();
-    return sessionStorage.getItem("sjg_working_date") || getTodayLocal();
+    if (typeof window === "undefined") return hoyLocal();
+    return sessionStorage.getItem("sjg_working_date") || hoyLocal();
   });
 
   const [fechaHasta, setFechaHastaRaw] = useState<string>(() => {
@@ -52,7 +51,7 @@ export function useErrores({ defaultFiltro = "pendientes", persistFilters = fals
     return sessionStorage.getItem("sjg_fecha_hasta") || "";
   });
 
-  const [sortConfig, setSortConfig] = useState<SortConfig>({ key: "nombre_apellido", direction: "asc" });
+  const { orden, alternar: handleSort, quitarOrden } = useOrden();
 
   // ✅ Ref para acceder a los filtros activos dentro del handler de realtime
   // sin necesidad de re-suscribir el canal cada vez que cambia un filtro
@@ -87,67 +86,43 @@ export function useErrores({ defaultFiltro = "pendientes", persistFilters = fals
     else sessionStorage.removeItem("sjg_fecha_hasta");
   }, []);
 
-  const handleSort = useCallback((key: string) => {
-    setSortConfig((prev) => ({
-      key,
-      direction: prev?.key === key && prev.direction === "asc" ? "desc" : "asc",
-    }));
-  }, []);
-
   // Todos los registros que cumplen los filtros (no solo la página visible),
   // para que los totales y gráficos sean correctos.
   const [resumen, setResumen] = useState<ErrorCarga[]>([]);
   const [version, setVersion] = useState(0);
   const ultimoPedido = useRef(0);
 
-  const buildQuery = useCallback(() => {
-    let query = supabase.from("error_carga").select("*");
+  const buildQuery = useCallback((desde = fechaFiltro, hasta = fechaHasta, columnas = "*", contar = false) => {
+    let query = supabase.from("error_carga").select(columnas, contar ? { count: "exact" } : undefined);
 
-    if (sortConfig) {
-      query = query.order(sortConfig.key, { ascending: sortConfig.direction === "asc" });
-      if (sortConfig.key !== "fecha") {
-        query = query.order("fecha", { ascending: false });
-      }
-    } else {
-      query = query.order("nombre_apellido", { ascending: true });
-    }
+    query = aplicarOrden(query, orden);
 
-    if (fechaFiltro) {
-      const startIso = `${fechaFiltro}T00:00:00.000Z`;
-      const endIso = fechaHasta ? `${fechaHasta}T23:59:59.999Z` : `${fechaFiltro}T23:59:59.999Z`;
-      query = query.gte("fecha", startIso).lte("fecha", endIso);
-    }
-
-    if (filtro === "pendientes") query = query.eq("resuelto", false);
-    if (filtro === "resueltos") query = query.eq("resuelto", true);
-    if (filtroMotivo !== "todos") query = query.eq("motivo_error", filtroMotivo);
-    if (filtroSector.trim()) query = query.ilike("sector", `%${filtroSector.trim()}%`);
-
-    if (search.trim()) {
-      const q = search.trim();
-      const patron = patronOr(q);
-      query = query.or(`nombre_apellido.ilike.${patron},legajo.ilike.${patron},ot.ilike.${patron}`);
-    }
+    const filtrada = filtrarErrores(query, {
+      filtro, motivo: filtroMotivo, sector: filtroSector, desde, hasta, busqueda: search,
+    });
     // Desempate para que la paginación no repita ni saltee registros
-    query = query.order("id");
+    return filtrada.order("id");
+  }, [orden, fechaFiltro, fechaHasta, filtro, filtroMotivo, filtroSector, search]);
 
-    return query;
-  }, [sortConfig, fechaFiltro, fechaHasta, filtro, filtroMotivo, filtroSector, search]);
-
-  const fetchErrores = useCallback(async () => {
+  const cargarPagina = useCallback(async () => {
     setLoading(true);
-    setVersion((v) => v + 1);
     const pedido = ++ultimoPedido.current;
     const { data, error } = await buildQuery().range(0, PAGE_SIZE - 1);
     // Si mientras tanto cambiaron los filtros, esta respuesta ya no sirve
     if (pedido !== ultimoPedido.current) return;
     if (data) {
-      setErrores(data);
+      setErrores(data as unknown as ErrorCarga[]);
       setHasMore(data.length === PAGE_SIZE);
     }
     if (error) console.error(error);
     setLoading(false);
   }, [buildQuery]);
+
+  // Recarga todo después de editar, borrar o resolver
+  const fetchErrores = useCallback(async () => {
+    setVersion((v) => v + 1);
+    await cargarPagina();
+  }, [cargarPagina]);
 
   const loadMore = useCallback(async () => {
     if (loadingMore || !hasMore) return;
@@ -155,7 +130,7 @@ export function useErrores({ defaultFiltro = "pendientes", persistFilters = fals
     const from = errores.length;
     const { data, error } = await buildQuery().range(from, from + PAGE_SIZE - 1);
     if (data) {
-      setErrores((prev) => [...prev, ...data]);
+      setErrores((prev) => [...prev, ...(data as unknown as ErrorCarga[])]);
       setHasMore(data.length === PAGE_SIZE);
     }
     if (error) console.error(error);
@@ -163,18 +138,34 @@ export function useErrores({ defaultFiltro = "pendientes", persistFilters = fals
   }, [loadingMore, hasMore, errores.length, buildQuery]);
 
   useEffect(() => {
-    fetchErrores();
-  }, [fetchErrores]);
+    cargarPagina();
+  }, [cargarPagina]);
 
   useEffect(() => {
     let vigente = true;
-    traerTodo<ErrorCarga, unknown>(() => buildQuery()).then(({ data, error }) => {
+    traerEnParalelo<ErrorCarga>(() => buildQuery(undefined, undefined, COLUMNAS_RESUMEN, true)).then(({ data, error }) => {
       if (!vigente) return;
       if (error) console.error(error);
       else setResumen(data);
     });
     return () => { vigente = false; };
   }, [buildQuery, version]);
+
+  // Con una sola fecha elegida, el gráfico muestra los 14 días que terminan en ella
+  const diaElegido = fechaFiltro && (!fechaHasta || fechaHasta === fechaFiltro) ? fechaFiltro : null;
+  const [previos, setPrevios] = useState<ErrorCarga[]>([]);
+
+  useEffect(() => {
+    if (!diaElegido) return;
+    let vigente = true;
+    const desde = format(subDays(new Date(`${diaElegido}T12:00:00`), 13), "yyyy-MM-dd");
+    traerEnParalelo<ErrorCarga>(() => buildQuery(desde, diaElegido, COLUMNAS_RESUMEN, true)).then(({ data, error }) => {
+      if (!vigente) return;
+      if (error) console.error(error);
+      else setPrevios(data);
+    });
+    return () => { vigente = false; };
+  }, [buildQuery, diaElegido, version]);
 
   // ✅ FIX: realtime INSERT ahora valida TODOS los filtros activos antes de agregar el registro
   // Antes solo chequeaba `resuelto`, ignorando fecha, sector, motivo y búsqueda
@@ -237,6 +228,8 @@ export function useErrores({ defaultFiltro = "pendientes", persistFilters = fals
   return {
     errores,
     resumen,
+    serie: diaElegido ? previos : resumen,
+    diaElegido,
     loading,
     loadingMore,
     hasMore,
@@ -245,7 +238,8 @@ export function useErrores({ defaultFiltro = "pendientes", persistFilters = fals
     filtroSector,
     fechaFiltro,
     fechaHasta,
-    sortConfig,
+    orden,
+    quitarOrden,
     setFiltro,
     setFiltroMotivo,
     setFiltroSector,

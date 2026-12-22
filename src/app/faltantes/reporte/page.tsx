@@ -1,11 +1,9 @@
 "use client";
+import { Ordenable, QuitarOrden } from "@/components/Ordenable";
 
 import {
   Search,
   Loader2,
-  ArrowUpDown,
-  ArrowUp,
-  ArrowDown,
   Calendar,
   Building2,
   FileText,
@@ -14,7 +12,8 @@ import {
 } from "lucide-react";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
-import { toast } from "sonner";
+import { CargarMas } from "@/components/CargarMas";
+import { descargarExcel } from "@/lib/descargar";
 import { useFaltantes } from "../useFaltantes";
 
 export default function FaltantesReporte() {
@@ -24,7 +23,7 @@ export default function FaltantesReporte() {
     loadingMore,
     hasMore,
     loadMore,
-    sortConfig,
+    orden, quitarOrden,
     fechaDesde,
     fechaHasta,
     searchQuery,
@@ -37,30 +36,13 @@ export default function FaltantesReporte() {
     updateFechaHasta,
   } = useFaltantes();
 
-  const handleExport = async () => {
-    try {
-      const params = new URLSearchParams({
-        ...(fechaDesde && { fechaDesde }),
-        ...(fechaHasta && { fechaHasta }),
-        ...(searchQuery.trim() && { search: searchQuery.trim() }),
-      });
-      const res = await fetch(`/api/exportar-faltantes?${params}`);
-      if (!res.ok) {
-        toast.error("No hay datos o hubo un error al exportar.");
-        return;
-      }
-      const blob = await res.blob();
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `faltantes_${fechaDesde || "general"}.xlsx`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      window.URL.revokeObjectURL(url);
-    } catch {
-      toast.error("Ocurrió un error al descargar el archivo.");
-    }
+  const handleExport = () => {
+    const params = new URLSearchParams({
+      ...(fechaDesde && { fechaDesde }),
+      ...(fechaHasta && { fechaHasta }),
+      ...(searchQuery.trim() && { search: searchQuery.trim() }),
+    });
+    descargarExcel(`/api/exportar-faltantes?${params}`, { nombre: `faltantes_${fechaDesde || "general"}.xlsx` });
   };
 
   return (
@@ -131,23 +113,18 @@ export default function FaltantesReporte() {
       </div>
 
       {/* Table */}
+      <QuitarOrden orden={orden} onClick={quitarOrden} />
+
       <div className="bg-card border border-border rounded-xl overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left">
             <thead className="text-[11px] font-medium text-muted uppercase tracking-wide bg-background border-b border-border">
               <tr>
-                <th className="px-5 py-3.5">Fecha</th>
-                <th className="px-5 py-3.5">Contrato</th>
-                <th className="px-5 py-3.5">
-                  <button onClick={() => handleSort("nombre_apellido")} className="flex items-center gap-1.5 hover:text-foreground transition-colors">
-                    Empleado
-                    {sortConfig?.key === "nombre_apellido"
-                      ? sortConfig.direction === "asc" ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />
-                      : <ArrowUpDown className="w-3 h-3 opacity-30" />}
-                  </button>
-                </th>
-                <th className="px-5 py-3.5">Sector</th>
-                <th className="px-5 py-3.5">Motivo</th>
+                <Ordenable campo="fecha" etiqueta="Fecha" orden={orden} onClick={handleSort} />
+                <Ordenable campo="contrato" etiqueta="Contrato" orden={orden} onClick={handleSort} />
+                <Ordenable campo="nombre_apellido" etiqueta="Empleado" orden={orden} onClick={handleSort} />
+                <Ordenable campo="sector" etiqueta="Sector" orden={orden} onClick={handleSort} />
+                <Ordenable campo="motivo" etiqueta="Motivo" orden={orden} onClick={handleSort} />
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -197,19 +174,7 @@ export default function FaltantesReporte() {
             </tbody>
           </table>
         </div>
-        {!loading && hasMore && filtered.length > 0 && (
-          <div className="border-t border-border py-4 flex justify-center">
-            <button
-              type="button"
-              onClick={loadMore}
-              disabled={loadingMore}
-              className="flex items-center gap-2 px-5 py-2 rounded-lg border border-border text-sm font-medium text-muted hover:text-foreground transition-all disabled:opacity-50"
-            >
-              {loadingMore && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-              {loadingMore ? "Cargando…" : "Cargar más registros"}
-            </button>
-          </div>
-        )}
+        {!loading && hasMore && filtered.length > 0 && <CargarMas cargando={loadingMore} onClick={loadMore} />}
       </div>
     </div>
   );

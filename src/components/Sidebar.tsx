@@ -90,7 +90,7 @@ export function Sidebar() {
       <nav className="flex-1 px-3 py-4 overflow-y-auto space-y-6">
 
         <div>
-          <p className="text-[10px] font-medium text-muted uppercase tracking-wider px-3 mb-1">
+          <p className="text-[11px] font-medium text-muted uppercase px-3 mb-1">
             Gestión Errores
           </p>
           <div className="space-y-0.5">
@@ -101,7 +101,7 @@ export function Sidebar() {
         </div>
 
         <div>
-          <p className="text-[10px] font-medium text-muted uppercase tracking-wider px-3 mb-1">
+          <p className="text-[11px] font-medium text-muted uppercase px-3 mb-1">
             Faltantes
           </p>
           <div className="space-y-0.5">
@@ -112,7 +112,7 @@ export function Sidebar() {
         </div>
 
         <div>
-          <p className="text-[10px] font-medium text-muted uppercase tracking-wider px-3 mb-1">
+          <p className="text-[11px] font-medium text-muted uppercase px-3 mb-1">
             Sistema
           </p>
           <div className="space-y-0.5">
@@ -131,7 +131,7 @@ export function Sidebar() {
           rel="noopener noreferrer"
           className="flex flex-col items-center justify-center gap-1 opacity-40 hover:opacity-70 transition-opacity"
         >
-          <span className="text-[9px] text-muted tracking-wider uppercase font-medium">Desarrollado por</span>
+          <span className="text-[11px] text-muted uppercase font-medium">Desarrollado por</span>
           <Image
             src="/logo-gdai.png"
             alt="GDAI"
@@ -151,7 +151,7 @@ export function Sidebar() {
             realtimeStatus === "connecting" ? "bg-amber-400 animate-pulse" :
             "bg-red-400"
           }`} />
-          <span className="text-[10px] font-medium text-muted">
+          <span className="text-[11px] font-medium text-muted">
             {realtimeStatus === "connected" ? "En vivo" :
              realtimeStatus === "connecting" ? "Conectando…" : "Sin conexión"}
           </span>
@@ -166,7 +166,7 @@ export function Sidebar() {
             <p className="text-sm font-medium text-foreground truncate">
               {session.user?.name || "Usuario"}
             </p>
-            <p className="text-[10px] text-muted truncate">
+            <p className="text-[11px] text-muted truncate">
               {session.user?.role === "admin" ? "Administrador" : "Visualizador"}
             </p>
           </div>

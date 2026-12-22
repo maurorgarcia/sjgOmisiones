@@ -65,3 +65,14 @@ export const MOTIVOS_FALTANTES = [
 ];
 
 export const PAGE_SIZE = 50;
+
+export type Empleado = {
+  nombre_apellido: string;
+  legajo: string;
+  contrato: string;
+  categoria?: string | null;
+};
+
+export type HourMods = { insa: boolean; polu: boolean; noct: boolean };
+
+export type FormErrors = Partial<Record<string, string>>;

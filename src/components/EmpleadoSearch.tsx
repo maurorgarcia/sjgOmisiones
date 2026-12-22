@@ -1,36 +1,29 @@
 "use client";
 
-import React from "react";
+import { useEffect, useRef } from "react";
 import { Loader2, X, Search } from "lucide-react";
-import type { Empleado, FormErrors } from "@/app/carga/useCargaForm";
+import type { FormErrors } from "@/types";
+import type { SeleccionEmpleados } from "@/components/useSeleccionEmpleados";
 
-interface EmpleadoSearchProps {
-  searchRef: React.RefObject<HTMLDivElement | null>;
-  searchQuery: string;
-  suggestions: Empleado[];
-  selectedEmpleados: Empleado[];
-  searchLoading: boolean;
-  showSuggestions: boolean;
-  legajoManual: string;
-  errors: FormErrors;
-  onSearch: (value: string) => void;
-  onFocus: () => void;
-  onSelect: (emp: Empleado) => void;
-  onAddManual: () => void;
-  onRemove: (legajo: string) => void;
-  onClear: () => void;
-  onLegajoChange: (val: string) => void;
-}
-
-export function EmpleadoSearch({
-  searchRef, searchQuery, suggestions, selectedEmpleados,
-  searchLoading, showSuggestions, legajoManual, errors,
-  onSearch, onFocus, onSelect, onAddManual, onRemove, onClear, onLegajoChange,
-}: EmpleadoSearchProps) {
+export function EmpleadoSearch({ sel, errors }: { sel: SeleccionEmpleados; errors: FormErrors }) {
+  const { searchQuery, suggestions, searchLoading, showSuggestions, legajoManual } = sel;
+  const selectedEmpleados = sel.selected;
   const hasError = !!errors.empleado || !!errors.legajo;
+  const contenedor = useRef<HTMLDivElement>(null);
+
+  // Cierra las sugerencias al hacer clic afuera
+  const cerrar = useRef(sel.cerrar);
+  useEffect(() => { cerrar.current = sel.cerrar; });
+  useEffect(() => {
+    const alClic = (e: MouseEvent) => {
+      if (!contenedor.current?.contains(e.target as Node)) cerrar.current();
+    };
+    document.addEventListener("mousedown", alClic);
+    return () => document.removeEventListener("mousedown", alClic);
+  }, []);
 
   return (
-    <div className="space-y-1.5" ref={searchRef}>
+    <div className="space-y-1.5" ref={contenedor}>
       <label className="block text-[11px] font-medium uppercase tracking-wide text-muted mb-1.5">
         Empleado <span className="text-red-400 ml-0.5">*</span>
       </label>
@@ -44,8 +37,15 @@ export function EmpleadoSearch({
           <input
             type="text"
             value={searchQuery}
-            onChange={(e) => onSearch(e.target.value)}
-            onFocus={onFocus}
+            onChange={(e) => sel.buscar(e.target.value)}
+            onFocus={sel.abrir}
+            onKeyDown={(e) => {
+              // Enter elige la primera sugerencia en lugar de enviar el formulario
+              if (e.key !== "Enter") return;
+              e.preventDefault();
+              if (showSuggestions && suggestions[0]) sel.seleccionar(suggestions[0]);
+            }}
+            autoComplete="off"
             placeholder="Buscar por nombre o legajo..."
             className="w-full h-full bg-transparent border-none pl-9 pr-10 outline-none text-sm font-normal placeholder:text-muted text-foreground"
           />
@@ -55,7 +55,7 @@ export function EmpleadoSearch({
           {searchQuery && !searchLoading && (
             <button
               type="button"
-              onClick={() => onSearch("")}
+              onClick={() => sel.buscar("")}
               className="absolute right-3 p-0.5 text-muted hover:text-foreground transition-colors"
             >
               <X className="w-3.5 h-3.5" />
@@ -71,14 +71,14 @@ export function EmpleadoSearch({
                 <button
                   key={emp.legajo}
                   type="button"
-                  onClick={() => onSelect(emp)}
+                  onClick={() => sel.seleccionar(emp)}
                   className="w-full text-left px-4 py-2.5 hover:bg-black/[0.04] dark:hover:bg-white/[0.04] transition-colors flex items-center justify-between border-b border-border last:border-0"
                 >
                   <div>
                     <p className="text-sm font-medium text-foreground">{emp.nombre_apellido}</p>
-                    <p className="text-[10px] text-muted mt-0.5">Legajo: {emp.legajo}</p>
+                    <p className="text-[11px] text-muted mt-0.5">Legajo: {emp.legajo}</p>
                   </div>
-                  <span className="text-[10px] font-medium text-muted bg-black/[0.05] dark:bg-white/[0.05] px-2 py-1 rounded-md ml-3 flex-shrink-0">
+                  <span className="text-[11px] font-medium text-muted bg-black/[0.05] dark:bg-white/[0.05] px-2 py-1 rounded-md ml-3 flex-shrink-0">
                     {emp.contrato}
                   </span>
                 </button>
@@ -95,13 +95,13 @@ export function EmpleadoSearch({
               <input
                 type="text"
                 value={legajoManual}
-                onChange={(e) => onLegajoChange(e.target.value)}
+                onChange={(e) => sel.setLegajoManual(e.target.value)}
                 className="flex-1 bg-background border border-border rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-accent-gold/30 focus:border-accent-gold transition-all"
-                placeholder="Legajo SAP..."
+                placeholder="Legajo..."
               />
               <button
                 type="button"
-                onClick={onAddManual}
+                onClick={sel.agregarManual}
                 className="px-4 rounded-lg bg-accent-gold hover:bg-accent-gold-dark text-white font-medium text-xs transition-colors"
               >
                 Agregar
@@ -124,14 +124,14 @@ export function EmpleadoSearch({
               className="inline-flex items-center gap-1.5 bg-accent-gold/10 border border-accent-gold/20 text-accent-gold px-2.5 py-1 rounded-md text-xs font-medium"
             >
               {emp.nombre_apellido}
-              <button type="button" onClick={() => onRemove(emp.legajo)} className="hover:text-foreground transition-colors ml-0.5">
+              <button type="button" onClick={() => sel.quitar(emp.legajo)} className="hover:text-foreground transition-colors ml-0.5">
                 <X className="w-3 h-3" />
               </button>
             </div>
           ))}
           <button
             type="button"
-            onClick={onClear}
+            onClick={sel.limpiar}
             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-border text-xs font-medium text-muted hover:text-red-500 hover:border-red-300 hover:bg-red-500/[0.04] transition-all"
           >
             <X className="w-3 h-3" />
