@@ -3,29 +3,19 @@ import dynamic from "next/dynamic";
 
 import { useState, useMemo, useCallback, useEffect, memo } from "react";
 import { supabase } from "@/lib/supabase";
-import {
-  ExternalLink,
-  CheckCircle2,
-  Clock,
-  Send,
-  CheckCheck,
-  Loader2,
-  Trash2,
-  Pencil,
-  X,
-  Search,
-} from "lucide-react";
+import { ExternalLink, CheckCircle2, Clock, Send, CheckCheck, Loader2, Trash2, Pencil, Search } from "lucide-react";
 import Link from "next/link";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { useSession } from "next-auth/react";
 import { toast } from "sonner";
-import { ErrorCarga, MOTIVOS, CONTRATOS } from "@/types";
+import { ErrorCarga } from "@/types";
+import { EditarRegistro } from "@/components/errores/EditarRegistro";
 // Los gráficos son pesados: se bajan aparte para que la pantalla aparezca antes
 const StatsCharts = memo(dynamic(() => import("@/components/StatsCharts").then((m) => m.StatsCharts), { ssr: false }));
 import { Modal } from "@/components/Modal";
 import { Skeleton, TableSkeleton } from "@/components/Skeleton";
-import { motion, AnimatePresence } from "framer-motion";
+import { AnimatePresence } from "framer-motion";
 import { useErrores } from "./useErrores";
 import { Totales } from "@/components/errores/Totales";
 import { Filtros } from "@/components/errores/Filtros";
@@ -34,7 +24,6 @@ import { CargarMas } from "@/components/CargarMas";
 import { descargarExcel } from "@/lib/descargar";
 import { useNombresMarcados } from "@/lib/useNombresMarcados";
 
-const DIAS = ["DOMINGO", "LUNES", "MARTES", "MIERCOLES", "JUEVES", "VIERNES", "SABADO"];
 
 export default function Dashboard() {
   const { data: session } = useSession();
@@ -64,8 +53,7 @@ export default function Dashboard() {
 
   const [sending, setSending] = useState(false);
   const [searchTyped, setSearchTyped] = useState("");
-  const [editForm, setEditForm] = useState<Partial<ErrorCarga> | null>(null);
-  const [editLoading, setEditLoading] = useState(false);
+  const [editando, setEditando] = useState<ErrorCarga | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [isBulkDeleting, setIsBulkDeleting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
@@ -120,54 +108,6 @@ export default function Dashboard() {
     toast.success(`Registro ${label}.`);
     fetchErrores();
   }, [fetchErrores]);
-
-  const openEdit = useCallback((err: ErrorCarga) => { setEditForm({ ...err }); }, []);
-
-  const saveEdit = useCallback(async () => {
-    if (!editForm || !editForm.id) return;
-    setEditLoading(true);
-
-    // Calcular dia_semana si la fecha cambió
-    let dia_semana = editForm.dia_semana;
-    if (editForm.fecha) {
-      const [year, month, day] = editForm.fecha.split("T")[0].split("-").map(Number);
-      const d = new Date(year, month - 1, day);
-      dia_semana = DIAS[d.getDay()];
-    }
-
-    const { error } = await supabase.from("error_carga").update({
-      fecha: editForm.fecha,
-      dia_semana,
-      nombre_apellido: editForm.nombre_apellido?.toUpperCase(),
-      legajo: editForm.legajo,
-      motivo_error: editForm.motivo_error,
-      ot: editForm.ot || null,
-      sector: editForm.sector,
-      horario: editForm.horario || null,
-      notas: editForm.notas || null,
-      contrato: editForm.contrato,
-      horas_normales: editForm.horas_normales,
-      hs_normales_insa: editForm.hs_normales_insa,
-      hs_normales_polu: editForm.hs_normales_polu,
-      hs_normales_noct: editForm.hs_normales_noct,
-      horas_50: editForm.horas_50,
-      hs_50_insa: editForm.hs_50_insa,
-      hs_50_polu: editForm.hs_50_polu,
-      hs_50_noct: editForm.hs_50_noct,
-      horas_100: editForm.horas_100,
-      hs_100_insa: editForm.hs_100_insa,
-      hs_100_polu: editForm.hs_100_polu,
-      hs_100_noct: editForm.hs_100_noct,
-    }).eq("id", editForm.id);
-    setEditLoading(false);
-    if (!error) {
-      setEditForm(null);
-      toast.success("Registro actualizado correctamente.");
-      fetchErrores();
-    } else {
-      toast.error("Error al actualizar: " + error.message);
-    }
-  }, [editForm, fetchErrores]);
 
   const confirmDelete = useCallback(async (id: number) => {
     const { error } = await supabase.from("error_carga").delete().eq("id", id);
@@ -327,7 +267,7 @@ export default function Dashboard() {
                       </button>
                       {isAdmin && (
                         <>
-                          <button onClick={() => openEdit(err)} className="p-1.5 hover:bg-black/[0.05] dark:hover:bg-white/[0.05] rounded-md text-muted hover:text-accent-gold transition-all"><Pencil className="w-3.5 h-3.5" /></button>
+                          <button onClick={() => setEditando(err)} className="p-1.5 hover:bg-black/[0.05] dark:hover:bg-white/[0.05] rounded-md text-muted hover:text-accent-gold transition-all"><Pencil className="w-3.5 h-3.5" /></button>
                           <button onClick={() => setDeletingId(err.id)} className="p-1.5 hover:bg-red-500/10 rounded-md text-muted hover:text-red-500 transition-all"><Trash2 className="w-3.5 h-3.5" /></button>
                         </>
                       )}
@@ -360,7 +300,7 @@ export default function Dashboard() {
                 <EtiquetaMotivo motivo={err.motivo_error} />
                 {isAdmin && (
                   <div className="flex gap-1">
-                    <button onClick={() => openEdit(err)} className="p-2 border border-border rounded-lg text-muted hover:text-accent-gold transition-all"><Pencil className="w-3.5 h-3.5" /></button>
+                    <button onClick={() => setEditando(err)} className="p-2 border border-border rounded-lg text-muted hover:text-accent-gold transition-all"><Pencil className="w-3.5 h-3.5" /></button>
                     <button onClick={() => setDeletingId(err.id)} className="p-2 border border-border rounded-lg text-muted hover:text-red-500 transition-all"><Trash2 className="w-3.5 h-3.5" /></button>
                   </div>
                 )}
@@ -375,68 +315,14 @@ export default function Dashboard() {
       <Modal isOpen={deletingId !== null} onClose={() => setDeletingId(null)} title="¿Eliminar registro?" type="danger" onConfirm={() => deletingId && confirmDelete(deletingId)} />
       <Modal isOpen={isBulkDeleting} onClose={() => setIsBulkDeleting(false)} title={`¿Eliminar ${selectedIds.length} elementos?`} type="danger" onConfirm={confirmBulkDelete} />
 
-      {/* Edit Modal */}
       <AnimatePresence>
-        {editForm && (
-          <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-            <motion.div initial={{ opacity: 0, scale: 0.95, y: 8 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: 8 }} transition={{ duration: 0.15 }} className="bg-card border border-border rounded-xl shadow-xl p-6 max-w-2xl w-full relative max-h-[90vh] overflow-y-auto">
-              <div className="flex justify-between items-center mb-6">
-                <h2 className="text-base font-semibold text-foreground">Editar Registro</h2>
-                <button onClick={() => setEditForm(null)} className="p-1.5 hover:bg-black/[0.05] dark:hover:bg-white/[0.05] rounded-lg transition-all text-muted hover:text-foreground"><X className="w-4 h-4" /></button>
-              </div>
-              <div className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-[11px] font-medium uppercase tracking-wide mb-1.5 text-muted">Fecha</label>
-                    <input type="date" value={editForm!.fecha ? editForm!.fecha.split("T")[0] : ""} onChange={(e) => setEditForm({ ...editForm!, fecha: e.target.value })} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm text-foreground focus:ring-2 focus:ring-accent-gold/30 focus:border-accent-gold outline-none transition-all" />
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-medium uppercase tracking-wide mb-1.5 text-muted">Legajo</label>
-                    <input type="text" value={editForm!.legajo || ""} onChange={(e) => setEditForm({ ...editForm!, legajo: e.target.value })} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm text-foreground focus:ring-2 focus:ring-accent-gold/30 focus:border-accent-gold outline-none transition-all" />
-                  </div>
-                </div>
-                <div>
-                  <label className="block text-[11px] font-medium uppercase tracking-wide mb-1.5 text-muted">Nombre Completo</label>
-                  <input type="text" value={editForm!.nombre_apellido || ""} onChange={(e) => setEditForm({ ...editForm!, nombre_apellido: e.target.value.toUpperCase() })} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm text-foreground focus:ring-2 focus:ring-accent-gold/30 focus:border-accent-gold outline-none transition-all uppercase" />
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-[11px] font-medium uppercase tracking-wide mb-1.5 text-muted">Motivo</label>
-                    <select value={editForm!.motivo_error || ""} onChange={(e) => setEditForm({ ...editForm!, motivo_error: e.target.value })} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm text-foreground focus:ring-2 focus:ring-accent-gold/30 focus:border-accent-gold outline-none transition-all">
-                      {MOTIVOS.map((m) => <option key={m} value={m}>{m}</option>)}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-[11px] font-medium uppercase tracking-wide mb-1.5 text-muted">Sector</label>
-                    <input type="text" value={editForm!.sector || ""} onChange={(e) => setEditForm({ ...editForm!, sector: e.target.value })} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm text-foreground focus:ring-2 focus:ring-accent-gold/30 focus:border-accent-gold outline-none transition-all" />
-                  </div>
-                </div>
-                <div className="grid grid-cols-3 gap-3 p-4 border border-border rounded-lg bg-black/[0.03] dark:bg-white/[0.03]">
-                  {[
-                    { label: "Horas Normales", key: "horas_normales" as const },
-                    { label: "Horas 50%", key: "horas_50" as const },
-                    { label: "Horas 100%", key: "horas_100" as const },
-                  ].map(({ label, key }) => (
-                    <div key={key}>
-                      <label className="block text-[11px] font-medium uppercase tracking-wide mb-1.5 text-muted text-center">{label}</label>
-                      <input type="number" step="0.5" value={editForm![key] || ""} onChange={(e) => setEditForm({ ...editForm!, [key]: parseFloat(e.target.value) || null })} className="w-full bg-background border border-border rounded-lg px-2 py-2 text-sm text-foreground text-center focus:ring-2 focus:ring-accent-gold/30 focus:border-accent-gold outline-none transition-all" />
-                    </div>
-                  ))}
-                </div>
-                <div>
-                  <label className="block text-[11px] font-medium uppercase tracking-wide mb-1.5 text-muted">Notas</label>
-                  <textarea value={editForm!.notas || ""} onChange={(e) => setEditForm({ ...editForm!, notas: e.target.value })} rows={3} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm text-foreground focus:ring-2 focus:ring-accent-gold/30 focus:border-accent-gold outline-none transition-all resize-none" />
-                </div>
-                <div className="flex gap-3 pt-2">
-                  <button onClick={() => setEditForm(null)} className="flex-1 py-2.5 text-sm font-medium text-muted border border-border rounded-lg hover:bg-black/[0.04] dark:hover:bg-white/[0.04] transition-all">Cancelar</button>
-                  <button onClick={saveEdit} disabled={editLoading} className="flex-[2] py-2.5 bg-accent-gold hover:bg-accent-gold-dark text-white text-sm font-semibold rounded-lg transition-all flex items-center justify-center gap-2 disabled:opacity-50 shadow-sm">
-                    {editLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCheck className="w-4 h-4" />}
-                    Guardar Cambios
-                  </button>
-                </div>
-              </div>
-            </motion.div>
-          </div>
+        {editando && (
+          <EditarRegistro
+            key={editando.id}
+            registro={editando}
+            onClose={() => setEditando(null)}
+            onGuardado={() => { setEditando(null); fetchErrores(); }}
+          />
         )}
       </AnimatePresence>
     </div>
