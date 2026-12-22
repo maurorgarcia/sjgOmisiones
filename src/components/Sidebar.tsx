@@ -1,4 +1,5 @@
 "use client";
+import { abrirVentana } from "@/lib/ventana";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -268,10 +269,9 @@ function NavItem({
       {isCarga && isAdmin && (
         <button
           onClick={() =>
-            window.open(
+            abrirVentana(
               href === "/carga" ? "/carga/mini" : "/faltantes/mini",
-              href === "/carga" ? "MiniCarga" : "MiniFaltantes",
-              "width=450,height=800,menubar=no,toolbar=no,location=no,status=no"
+              href === "/carga" ? "MiniCarga" : "MiniFaltantes"
             )
           }
           className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-muted hover:text-accent-gold hover:bg-accent-gold/10 rounded transition-all opacity-0 group-hover:opacity-100"

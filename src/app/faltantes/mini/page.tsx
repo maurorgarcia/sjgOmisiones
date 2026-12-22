@@ -2,9 +2,11 @@
 
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/lib/supabase";
+import { patronOr } from "@/lib/consultas";
+import { hoyLocal } from "@/lib/fecha";
 import { Loader2, Calendar, Building2, FileText, Hash, Search, X, CheckCircle2, UserPlus } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { toast, Toaster } from "sonner";
+import { toast } from "sonner";
 import { useSession } from "next-auth/react";
 import { CONTRATOS, SECTORES_FALTANTES, MOTIVOS_FALTANTES } from "@/types";
 
@@ -25,7 +27,7 @@ export default function MiniCargaFaltante() {
   const [showSuggestions, setShowSuggestions] = useState(false);
   const searchRef = useRef<HTMLDivElement>(null);
 
-  const [fecha, setFecha] = useState(new Date().toISOString().split("T")[0]);
+  const [fecha, setFecha] = useState(hoyLocal());
   const [contrato, setContrato] = useState("");
   const [sector, setSector] = useState("");
   const [motivo, setMotivo] = useState("");
@@ -60,7 +62,7 @@ export default function MiniCargaFaltante() {
         const { data, error } = await supabase
           .from("empleados")
           .select("nombre_apellido, legajo, contrato")
-          .or(`nombre_apellido.ilike.%${val}%,legajo.ilike.%${val}%`)
+          .or(`nombre_apellido.ilike.${patronOr(val)},legajo.ilike.${patronOr(val)}`)
           .limit(8);
         if (error) throw error;
         setSuggestions(data || []);
@@ -155,8 +157,6 @@ export default function MiniCargaFaltante() {
 
   return (
     <div className="min-h-screen bg-background text-foreground font-sans p-4 selection:bg-accent-gold/30">
-      <Toaster position="top-center" richColors />
-
       <div className="flex items-center justify-between mb-4 pb-4 border-b border-border">
         <div className="flex items-center gap-3">
           <div className="w-1 h-6 bg-accent-gold rounded-full shadow-[0_0_10px_rgba(245,158,11,0.5)]" />

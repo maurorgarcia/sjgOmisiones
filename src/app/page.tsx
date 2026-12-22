@@ -47,6 +47,7 @@ export default function Dashboard() {
 
   const {
     errores,
+    resumen,
     loading,
     loadingMore,
     hasMore,
@@ -114,7 +115,8 @@ export default function Dashboard() {
   }, []);
 
   const confirmBulkDelete = useCallback(async () => {
-    await supabase.from("error_carga").delete().in("id", selectedIds);
+    const { error } = await supabase.from("error_carga").delete().in("id", selectedIds);
+    if (error) { setIsBulkDeleting(false); toast.error("No se pudieron eliminar los registros."); return; }
     const count = selectedIds.length;
     setSelectedIds([]);
     setIsBulkDeleting(false);
@@ -123,7 +125,8 @@ export default function Dashboard() {
   }, [selectedIds, fetchErrores]);
 
   const handleBulkResolve = useCallback(async () => {
-    await supabase.from("error_carga").update({ resuelto: true }).in("id", selectedIds);
+    const { error } = await supabase.from("error_carga").update({ resuelto: true }).in("id", selectedIds);
+    if (error) { toast.error("No se pudieron actualizar los registros."); return; }
     const count = selectedIds.length;
     setSelectedIds([]);
     toast.success(`${count} registros marcados como resueltos.`);
@@ -245,12 +248,12 @@ export default function Dashboard() {
   }, [filtro, filtroMotivo, fechaFiltro, fechaHasta, filtroSector]);
 
   const stats = useMemo(() => {
-    const total = filteredErrores.length;
-    const pendientes = filteredErrores.filter((e) => !e.resuelto).length;
+    const total = resumen.length;
+    const pendientes = resumen.filter((e) => !e.resuelto).length;
     const resueltos = total - pendientes;
     const pct = total > 0 ? Math.round((resueltos / total) * 100) : 0;
     return { total, pendientes, resueltos, pct };
-  }, [filteredErrores]);
+  }, [resumen]);
 
   const dateLabel = useMemo(() => {
     if (!fechaFiltro) return "Todos los registros";
@@ -260,7 +263,7 @@ export default function Dashboard() {
   }, [fechaFiltro, fechaHasta]);
 
   return (
-    <div className="space-y-5 max-w-7xl">
+    <div className="space-y-5">
       {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
@@ -304,7 +307,7 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {loading ? <Skeleton className="h-[300px]" /> : errores.length > 0 && <StatsCharts data={errores} />}
+      {loading ? <Skeleton className="h-[300px]" /> : errores.length > 0 && <StatsCharts data={resumen} />}
 
       {/* Filters */}
       <div className="bg-card border border-border rounded-xl p-4">
@@ -318,20 +321,25 @@ export default function Dashboard() {
             <input type="text" value={filtroSector} onChange={(e) => setFiltroSector(e.target.value)} placeholder="Sector..." className="w-full pl-9 pr-3 py-2 rounded-lg border border-border text-xs font-medium text-foreground placeholder:text-muted focus:ring-2 focus:ring-accent-gold/30 focus:border-accent-gold outline-none transition bg-background" />
           </div>
           <input type="date" value={fechaFiltro} onChange={(e) => setFechaFiltro(e.target.value)} className="px-3 py-2 border border-border rounded-lg text-xs font-medium text-foreground focus:ring-2 focus:ring-accent-gold/30 focus:border-accent-gold outline-none transition bg-background [color-scheme:light] dark:[color-scheme:dark]" />
+          <span className="text-xs text-muted hidden sm:inline">–</span>
+          <input type="date" value={fechaHasta} min={fechaFiltro} onChange={(e) => setFechaHasta(e.target.value)} title="Hasta (opcional)" aria-label="Hasta (opcional)" className="px-3 py-2 border border-border rounded-lg text-xs font-medium text-foreground focus:ring-2 focus:ring-accent-gold/30 focus:border-accent-gold outline-none transition bg-background [color-scheme:light] dark:[color-scheme:dark]" />
+          <select value={filtro} onChange={(e) => setFiltro(e.target.value as typeof filtro)} aria-label="Estado" className="px-3 py-2 rounded-lg border border-border text-xs font-medium text-muted focus:ring-2 focus:ring-accent-gold/30 focus:border-accent-gold outline-none transition bg-background cursor-pointer">
+            <option value="todos">Todos los estados</option>
+            <option value="pendientes">Pendientes</option>
+            <option value="resueltos">Resueltos</option>
+          </select>
           <button onClick={() => { setFechaFiltro(""); setFechaHasta(""); setFiltro("todos"); }} className="text-xs font-medium text-accent-gold hover:text-accent-gold-dark transition-colors px-3 py-2 rounded-lg border border-border hover:bg-accent-gold/5">
             Ver Histórico
           </button>
         </div>
       </div>
 
-      {!loading && errores.length > 0 && (
-        <div className="flex items-center gap-2">
-          <div className="relative max-w-xs w-full">
-            <Search className="w-3.5 h-3.5 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input type="text" value={searchTyped} onChange={(e) => setSearchTyped(e.target.value)} placeholder="Buscar por nombre, legajo..." className="w-full pl-9 pr-3 border border-border rounded-lg py-2 text-xs font-medium text-foreground placeholder:text-muted focus:ring-2 focus:ring-accent-gold/30 focus:border-accent-gold outline-none transition bg-background" />
-          </div>
+      <div className="flex items-center gap-2">
+        <div className="relative max-w-xs w-full">
+          <Search className="w-3.5 h-3.5 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input type="text" value={searchTyped} onChange={(e) => setSearchTyped(e.target.value)} placeholder="Buscar por nombre, legajo..." className="w-full pl-9 pr-3 border border-border rounded-lg py-2 text-xs font-medium text-foreground placeholder:text-muted focus:ring-2 focus:ring-accent-gold/30 focus:border-accent-gold outline-none transition bg-background" />
         </div>
-      )}
+      </div>
 
       {/* Bulk actions bar */}
       {isAdmin && selectedIds.length > 0 && (

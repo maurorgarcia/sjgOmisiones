@@ -4,6 +4,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { supabase } from "@/lib/supabase";
+import { hoyLocal } from "@/lib/fecha";
 import { MOTIVOS, CONTRATOS } from "@/types";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -70,7 +71,7 @@ export function useCargaForm() {
   const searchRef = useRef<HTMLDivElement>(null);
 
   // Form fields
-  const [fecha, setFechaRaw] = useState(new Date().toISOString().split("T")[0]);
+  const [fecha, setFechaRaw] = useState(hoyLocal());
   const [contrato, setContrato] = useState("");
   const [sector, setSector] = useState("");
   const [notas, setNotas] = useState("");

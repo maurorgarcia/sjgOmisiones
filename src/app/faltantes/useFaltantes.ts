@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
+import { patronOr } from "@/lib/consultas";
+import { hoyLocal } from "@/lib/fecha";
 import { toast } from "sonner";
 import { Faltante, PAGE_SIZE } from "@/types";
 
@@ -18,8 +20,8 @@ export function useFaltantes() {
   });
 
   const [fechaDesde, setFechaDesde] = useState<string>(() => {
-    if (typeof window === "undefined") return new Date().toISOString().split("T")[0];
-    return sessionStorage.getItem("sjg_working_date") || new Date().toISOString().split("T")[0];
+    if (typeof window === "undefined") return hoyLocal();
+    return sessionStorage.getItem("sjg_working_date") || hoyLocal();
   });
 
   const [fechaHasta, setFechaHasta] = useState<string>(() => {
@@ -60,7 +62,8 @@ export function useFaltantes() {
 
     if (debouncedSearch.trim()) {
       const q = debouncedSearch.trim();
-      query = query.or(`nombre_apellido.ilike.%${q}%,contrato.ilike.%${q}%,sector.ilike.%${q}%,motivo.ilike.%${q}%`);
+      const patron = patronOr(q);
+      query = query.or(`nombre_apellido.ilike.${patron},contrato.ilike.${patron},sector.ilike.${patron},motivo.ilike.${patron}`);
     }
 
     if (sortConfig) {
@@ -71,6 +74,8 @@ export function useFaltantes() {
     } else {
       query = query.order("nombre_apellido", { ascending: true });
     }
+    // Desempate para que "Cargar más" no repita ni saltee registros
+    query = query.order("id");
 
     return query;
   }, [fechaDesde, fechaHasta, sortConfig, debouncedSearch]);
@@ -126,7 +131,7 @@ export function useFaltantes() {
   }, []);
 
   const resetFilters = useCallback(() => {
-    setFechaDesde(new Date().toISOString().split("T")[0]);
+    setFechaDesde(hoyLocal());
     setFechaHasta("");
     setSearchQuery("");
   }, []);

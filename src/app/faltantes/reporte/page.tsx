@@ -21,6 +21,9 @@ export default function FaltantesReporte() {
   const {
     filtered,
     loading,
+    loadingMore,
+    hasMore,
+    loadMore,
     sortConfig,
     fechaDesde,
     fechaHasta,
@@ -194,6 +197,19 @@ export default function FaltantesReporte() {
             </tbody>
           </table>
         </div>
+        {!loading && hasMore && filtered.length > 0 && (
+          <div className="border-t border-border py-4 flex justify-center">
+            <button
+              type="button"
+              onClick={loadMore}
+              disabled={loadingMore}
+              className="flex items-center gap-2 px-5 py-2 rounded-lg border border-border text-sm font-medium text-muted hover:text-foreground transition-all disabled:opacity-50"
+            >
+              {loadingMore && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              {loadingMore ? "Cargando…" : "Cargar más registros"}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -35,7 +35,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="es">
+    // next-themes agrega la clase del tema en <html> antes de que React cargue
+    <html lang="es" suppressHydrationWarning>
       <body
         suppressHydrationWarning
         className={`${inter.variable} font-sans min-h-screen`}

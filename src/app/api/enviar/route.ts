@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import { traerTodo } from "@/lib/consultas";
 import { generateExcelBuffer } from "@/lib/excel";
 import { sendEmail } from "@/lib/email";
 import { NextResponse } from "next/server";
@@ -43,7 +44,8 @@ export async function POST(request: Request) {
     if (filtroMotivo !== "todos") query = query.eq("motivo_error", filtroMotivo);
     if (sector?.trim()) query = query.ilike("sector", `%${sector.trim()}%`);
 
-    const { data, error } = await query;
+    const ordenada = query.order("id");
+    const { data, error } = await traerTodo(() => ordenada);
 
     if (error) throw error;
     if (!data || data.length === 0) {

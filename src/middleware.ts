@@ -7,6 +7,7 @@ const ADMIN_ONLY_PATHS = [
   "/importar",
   "/empleados",
   "/faltantes/carga",
+  "/faltantes/mini",
 ];
 
 export default withAuth(

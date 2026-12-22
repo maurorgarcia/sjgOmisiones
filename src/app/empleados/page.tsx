@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { supabase } from "@/lib/supabase";
+import { traerTodo } from "@/lib/consultas";
 import { Search, Pencil, Trash2, CheckCircle2, X, PlusCircle, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
@@ -35,8 +36,11 @@ export default function EmpleadosPage() {
 
   const fetchEmpleados = useCallback(async () => {
     setLoading(true);
-    const { data } = await supabase.from("empleados").select("*").order("nombre_apellido", { ascending: true });
-    if (data) setEmpleados(data);
+    const { data, error } = await traerTodo<Empleado, unknown>(() =>
+      supabase.from("empleados").select("*").order("nombre_apellido", { ascending: true }).order("id")
+    );
+    if (error) toast.error("Error al cargar empleados.");
+    else setEmpleados(data);
     setLoading(false);
   }, []);
 

@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import { patronOr } from "@/lib/consultas";
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "../auth/[...nextauth]/route";
@@ -21,7 +22,7 @@ export async function GET(request: Request) {
   const { data, error } = await supabase
     .from("empleados")
     .select("nombre_apellido, legajo, contrato, categoria")
-    .or(`nombre_apellido.ilike.%${sanitized}%,legajo.ilike.%${sanitized}%`)
+    .or(`nombre_apellido.ilike.${patronOr(sanitized)},legajo.ilike.${patronOr(sanitized)}`)
     .limit(10);
 
   if (error) {

@@ -1,4 +1,5 @@
 "use client";
+import { abrirVentana } from "@/lib/ventana";
 
 import { CheckCircle2, Loader2, Maximize2, Plus, Trash2, ArrowRight, ArrowLeft } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -97,7 +98,7 @@ export default function CargaPage() {
         </div>
         <button
           type="button"
-          onClick={() => window.open("/carga/mini", "MiniCarga", "width=450,height=800")}
+          onClick={() => abrirVentana("/carga/mini", "MiniCarga")}
           className="flex items-center gap-2 px-3 py-2 rounded-lg border border-border text-sm text-muted hover:text-foreground hover:bg-black/[0.04] dark:hover:bg-white/[0.04] transition-colors"
         >
           <Maximize2 className="w-3.5 h-3.5" />

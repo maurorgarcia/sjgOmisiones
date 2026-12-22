@@ -2,6 +2,7 @@
 
 import { useState, useCallback, useEffect, useRef } from "react";
 import { supabase } from "@/lib/supabase";
+import { traerTodo, patronOr } from "@/lib/consultas";
 import { ErrorCarga, PAGE_SIZE } from "@/types";
 
 type FilterStatus = "todos" | "pendientes" | "resueltos";
@@ -93,6 +94,12 @@ export function useErrores({ defaultFiltro = "pendientes", persistFilters = fals
     }));
   }, []);
 
+  // Todos los registros que cumplen los filtros (no solo la página visible),
+  // para que los totales y gráficos sean correctos.
+  const [resumen, setResumen] = useState<ErrorCarga[]>([]);
+  const [version, setVersion] = useState(0);
+  const ultimoPedido = useRef(0);
+
   const buildQuery = useCallback(() => {
     let query = supabase.from("error_carga").select("*");
 
@@ -118,15 +125,22 @@ export function useErrores({ defaultFiltro = "pendientes", persistFilters = fals
 
     if (search.trim()) {
       const q = search.trim();
-      query = query.or(`nombre_apellido.ilike.%${q}%,legajo.ilike.%${q}%,ot.ilike.%${q}%`);
+      const patron = patronOr(q);
+      query = query.or(`nombre_apellido.ilike.${patron},legajo.ilike.${patron},ot.ilike.${patron}`);
     }
+    // Desempate para que la paginación no repita ni saltee registros
+    query = query.order("id");
 
     return query;
   }, [sortConfig, fechaFiltro, fechaHasta, filtro, filtroMotivo, filtroSector, search]);
 
   const fetchErrores = useCallback(async () => {
     setLoading(true);
+    setVersion((v) => v + 1);
+    const pedido = ++ultimoPedido.current;
     const { data, error } = await buildQuery().range(0, PAGE_SIZE - 1);
+    // Si mientras tanto cambiaron los filtros, esta respuesta ya no sirve
+    if (pedido !== ultimoPedido.current) return;
     if (data) {
       setErrores(data);
       setHasMore(data.length === PAGE_SIZE);
@@ -151,6 +165,16 @@ export function useErrores({ defaultFiltro = "pendientes", persistFilters = fals
   useEffect(() => {
     fetchErrores();
   }, [fetchErrores]);
+
+  useEffect(() => {
+    let vigente = true;
+    traerTodo<ErrorCarga, unknown>(() => buildQuery()).then(({ data, error }) => {
+      if (!vigente) return;
+      if (error) console.error(error);
+      else setResumen(data);
+    });
+    return () => { vigente = false; };
+  }, [buildQuery, version]);
 
   // ✅ FIX: realtime INSERT ahora valida TODOS los filtros activos antes de agregar el registro
   // Antes solo chequeaba `resuelto`, ignorando fecha, sector, motivo y búsqueda
@@ -193,14 +217,17 @@ export function useErrores({ defaultFiltro = "pendientes", persistFilters = fals
         }
 
         setErrores((prev) => [row, ...prev]);
+        setVersion((v) => v + 1);
       })
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "error_carga" }, (payload) => {
         const updated = payload.new as ErrorCarga;
         setErrores((prev) => prev.map((e) => (e.id === updated.id ? updated : e)));
+        setVersion((v) => v + 1);
       })
       .on("postgres_changes", { event: "DELETE", schema: "public", table: "error_carga" }, (payload) => {
         const deleted = payload.old as { id: number };
         setErrores((prev) => prev.filter((e) => e.id !== deleted.id));
+        setVersion((v) => v + 1);
       })
       .subscribe();
 
@@ -209,6 +236,7 @@ export function useErrores({ defaultFiltro = "pendientes", persistFilters = fals
 
   return {
     errores,
+    resumen,
     loading,
     loadingMore,
     hasMore,

@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import { traerTodo } from "@/lib/consultas";
 import { generateExcelBuffer } from "@/lib/excel";
 import { NextResponse } from "next/server";
 
@@ -51,7 +52,8 @@ export async function GET(request: Request) {
       ]);
     }
 
-    const { data, error } = await query;
+    const ordenada = query.order("id");
+    const { data, error } = await traerTodo(() => ordenada);
 
     if (error) {
       console.error(error);

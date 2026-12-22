@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import { supabase } from "@/lib/supabase";
+import { patronOr } from "@/lib/consultas";
 import { Save, Loader2, Search, X, Plus, Trash2 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
@@ -171,7 +172,7 @@ export default function MiniCargaPage() {
         const { data, error } = await supabase
           .from("empleados")
           .select("*")
-          .or(`nombre_apellido.ilike.%${value}%,legajo.ilike.%${value}%`)
+          .or(`nombre_apellido.ilike.${patronOr(value)},legajo.ilike.${patronOr(value)}`)
           .limit(10);
         if (error) throw error;
         setSuggestions(data || []);
@@ -243,7 +244,7 @@ export default function MiniCargaPage() {
 
   const validate = (): boolean => {
     const newErrors: FormErrors = {};
-    if (selectedEmpleados.length === 0 && !searchQuery.trim()) newErrors.empleado = "Seleccionar empleado";
+    if (selectedEmpleados.length === 0 && (!searchQuery.trim() || !legajoManual.trim())) newErrors.empleado = "Seleccionar empleado o ingresar nombre y legajo";
     if (!contrato) newErrors.contrato = "Contrato requerido";
     if (!sector.trim()) newErrors.sector = "Sector requerido";
 

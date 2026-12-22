@@ -1,4 +1,5 @@
 import { supabase } from "@/lib/supabase";
+import { traerTodo, patronOr } from "@/lib/consultas";
 import * as xlsx from "xlsx";
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
@@ -24,10 +25,12 @@ export async function GET(request: Request) {
     
     if (search?.trim()) {
       const q = search.trim();
-      query = query.or(`nombre_apellido.ilike.%${q}%,contrato.ilike.%${q}%,sector.ilike.%${q}%,motivo.ilike.%${q}%`);
+      const patron = patronOr(q);
+      query = query.or(`nombre_apellido.ilike.${patron},contrato.ilike.${patron},sector.ilike.${patron},motivo.ilike.${patron}`);
     }
 
-    const { data, error } = await query;
+    const ordenada = query.order("id");
+    const { data, error } = await traerTodo(() => ordenada);
     if (error) throw error;
     if (!data || data.length === 0) return NextResponse.json({ error: "No hay datos" }, { status: 404 });
 

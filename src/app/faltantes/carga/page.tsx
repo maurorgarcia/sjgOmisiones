@@ -1,7 +1,10 @@
 "use client";
+import { abrirVentana } from "@/lib/ventana";
 
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/lib/supabase";
+import { patronOr } from "@/lib/consultas";
+import { hoyLocal } from "@/lib/fecha";
 import { useRouter } from "next/navigation";
 import { Loader2, ArrowLeft, Calendar, Building2, FileText, Hash, Search, X, Maximize2, CheckCircle2 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -46,7 +49,7 @@ export default function CargaFaltantePage() {
   const searchRef = useRef<HTMLDivElement>(null);
 
   // Form fields
-  const [fecha, setFecha] = useState(new Date().toISOString().split("T")[0]);
+  const [fecha, setFecha] = useState(hoyLocal());
   const [contrato, setContrato] = useState("");
   const [sector, setSector] = useState("");
   const [motivo, setMotivo] = useState("");
@@ -104,7 +107,7 @@ export default function CargaFaltantePage() {
       const { data } = await supabase
         .from("empleados")
         .select("nombre_apellido, legajo, contrato")
-        .or(`nombre_apellido.ilike.%${val}%,legajo.ilike.%${val}%`)
+        .or(`nombre_apellido.ilike.${patronOr(val)},legajo.ilike.${patronOr(val)}`)
         .limit(8);
       setSuggestions(data || []);
       setShowSuggestions(true);
@@ -240,7 +243,7 @@ export default function CargaFaltantePage() {
           </div>
         </div>
         <button
-          onClick={() => window.open("/faltantes/mini", "MiniFaltantes", "width=450,height=800,menubar=no,toolbar=no,location=no,status=no")}
+          onClick={() => abrirVentana("/faltantes/mini", "MiniFaltantes")}
           className="flex items-center gap-2 px-3 py-2 rounded-lg border border-border text-sm text-muted hover:text-foreground hover:bg-black/[0.04] dark:hover:bg-white/[0.04] transition-colors"
         >
           <Maximize2 className="w-3.5 h-3.5" />
